@@ -1,56 +1,95 @@
 # Status
 
-Last updated: 2026-12-09, after work package B.
+Last updated: 2026-12-09, after work packages A, B and C.
 
-## What works (tested with mocked model and mocked GitHub)
+Everything below marked "tested" was checked by automated tests (`npm test`) or by hand on
+the build machine, as stated. **No real language model and no real GitHub repository have
+been used yet**: there was no Ollama install, no API key and no GitHub token on the build
+machine, and the brief says not to call GitHub before a token is added.
 
-- Monorepo skeleton: npm workspaces, TypeScript, ESLint, Prettier, vitest, MPL-2.0 license.
-- `packages/core`
-  - Shared types in `src/types.ts`, exactly as in the brief.
-  - SQLite schema with migrations; data access with an audit event on every state change.
-  - LLM providers: `OpenAICompatibleProvider` (Ollama, llama.cpp, vLLM, ...) and
-    `AnthropicProvider`, chosen by `TEND_LLM_*` variables. JSON extraction, zod validation and
-    one retry on invalid output.
-  - Triage pipeline: language, category, summary, duplicate check against open issues,
-    missing-information questions, English issue draft, reply in the reporter's language.
-    Produces proposed actions only.
-  - Prompt-injection handling: untrusted text in randomly named tags; tests show an injection
-    report produces no extra actions.
-  - `LocalGitHubClient`: a GitHub stand-in backed by the `demo-app` folder and the database.
-- `packages/worker`: polls for new reports and triages them, and runs approved actions.
-- GitHub integration (work package B)
-  - `OctokitGitHubClient` (real GitHub): list open issues, read files, create issue, create
-    branch, one commit with several files, open a DRAFT pull request.
-  - Guards, tested: only `TEND_TARGET_REPO`; never the default branch; only `tend/...`
-    branches; never `.github/` or `.git/` paths; pull requests are always drafts; an Octokit
-    request hook blocks merge, delete, edit/close of issues and PRs, and every write route not
-    on a short allow list, before the request is sent.
-  - Fix drafting: the model picks up to 5 files, then proposes exact find-and-replace edits.
-    Tend applies them in memory, builds the unified diff and checks it applies cleanly. If not,
-    no PR is proposed and the reason is logged.
-  - Executor: runs only approved actions. Issues are created before PRs so the PR can say
-    "Refs #n". Before committing, the edits are re-applied to the current code and the diff
-    must equal the approved one. Replies are stored as "sent" (no e-mail in the MVP).
-- `demo-app/`: neighbourhood events board with 3 planted bugs (3 failing tests), 4 seed
-  issues, and `scripts/create-seed-issues.mjs` (dry run unless `--yes`).
-- An integration test runs the whole story in local mode against the real `demo-app` folder.
+## What works
 
-## What B and C can rely on
+### Core (`packages/core`)
 
-- `import { ... } from '@tend/core'` (see `packages/core/src/index.ts`).
-- `createRuntimeFromEnv()` gives `{ db, config, llm, github }`.
-- Store functions: `createReport`, `listReports`, `getReport`, `getTriage`, `listActions`,
-  `getAction`, `editAction`, `approveAction`, `rejectAction`, `rejectReport`, `retryTriage`,
-  `listAuditEvents`, `claimApprovedAction`, `markActionExecuted`, `markActionFailed`.
-- Payload schemas per action kind in `schemas.ts` (`payloadSchemas`, `editableFields`).
-- `GitHubClient` interface in `github/types.ts`; `FixDrafter` interface in `pipeline/triage.ts`.
+- Shared types in `src/types.ts`, exactly as in the brief. Unchanged by B and C.
+- SQLite schema with migrations; every state change writes an audit event in the same
+  transaction. Tested.
+- LLM providers: `OpenAICompatibleProvider` (Ollama, llama.cpp, vLLM, ...) and
+  `AnthropicProvider`, chosen by `TEND_LLM_*`. JSON extraction, zod validation, one retry on
+  invalid output. Tested against fake HTTP responses only.
+- Triage pipeline: language, category, summary, duplicate check against open issues (the
+  suggested number must be a real open issue), missing-information questions, English issue
+  draft, reply in the reporter's language. Produces proposed actions only. Tested with a
+  scripted model.
+- Prompt injection: untrusted text goes into prompts inside randomly named tags; fake tags are
+  removed; unknown fields in model output are dropped. Tests show an injection report produces
+  no extra actions and nothing reaches GitHub.
+- Triage failures are recorded and retried up to 3 times; then the dashboard shows the error
+  and a "Retry triage" button. Tested (unit tests; and by hand: with no model running, the
+  error "Could not reach the language model" shows on the report page and in the worker log).
 
-## Not done yet
+### GitHub integration and fixes (work package B)
 
-- Web app, Docker, demo seed, README, demo script (work package C).
+- `OctokitGitHubClient`: list open issues, read files, create issue, create branch, commit
+  several files as one commit, open a **draft** pull request. Tested against a fake GitHub API.
+- Guards (tested): only `TEND_TARGET_REPO`; never the default branch; only `tend/...` branches;
+  never `.github/`, `.git/`, absolute or `..` paths; PRs always drafts; an Octokit request hook
+  blocks merge, delete, edit/close of issues and PRs, and every write route not on a short
+  allow list, before anything is sent.
+- Fix drafting: model picks up to 5 files, proposes exact find-and-replace edits; Tend applies
+  them, builds the diff and checks it applies. If not, no PR is proposed and the reason is
+  shown. Tested.
+- Executor: runs only approved actions; issues before PRs so the PR says "Refs #n"; re-applies
+  the edits before committing and refuses if the diff changed. Replies are stored as "sent".
+  Tested, including an end-to-end test in local mode against the real `demo-app` folder.
+- `LocalGitHubClient` (`TEND_GITHUB_MODE=local`, the default): no GitHub calls; files from
+  `demo-app/`, issues and PRs stored in the database and shown under "Local GitHub".
+- `demo-app/`: events board with 3 planted bugs and 3 failing tests (checked with `npm test`
+  in `demo-app`), 4 seed issues, `scripts/create-seed-issues.mjs` (dry run unless `--yes`; not
+  run against GitHub).
 
-## Not tested
+### Web app and deployment (work package C)
 
-- No run against a real language model yet (no Ollama on the build machine, no API key).
-- The Octokit client is tested only against a fake GitHub API, not the real one (no token
-  yet, and the brief says not to call GitHub until one is added).
+- `/report`: public form, labels and hints, errors linked with `aria-describedby`, any-language
+  note, honeypot field, 5 reports per 10 minutes per client. Confirmation page.
+- `/dashboard`: signed cookie session with one admin password (12 hours). Report list with
+  status and triage; report page with the approval queue: each action states what will happen,
+  shows the issue preview, the diff, or the reply, and has Edit, Approve and Reject. Audit log
+  page. "Local GitHub" page in local mode. Optional read-only public view.
+- Checked by hand in a browser (dev server, desktop 1280 px and mobile 375 px): sign-in, report
+  list, report page, editing an issue title, approving three actions, running the worker once
+  (issue #5 and draft PR #6 "Refs #5" appeared under Local GitHub), report form validation and
+  submission. For this check the reports were triaged with canned answers in a scratch script,
+  not by a model.
+- `docker compose build` and `docker compose up` work on this machine (Windows, Docker 29):
+  web answered on port 3000, the worker shared the database volume and picked up seeded
+  reports (triage then failed because no model was reachable, as expected).
+- `scripts/demo-seed.ts` (`npm run seed`): 4 example reports (Greek bug, English duplicate,
+  question, prompt injection).
+- README, `docs/DEMO_SCRIPT.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`.
+
+## Not tested yet
+
+- Triage and fix quality with a real model (Ollama or Anthropic). Prompts are untested
+  against real models; small local models may need prompt tuning.
+- The real GitHub API (token not available yet).
+- `docker compose up` on a clean Linux server, and the optional `ollama` service.
+- Screen readers and keyboard-only use. Labels were checked in the accessibility tree only.
+
+## Known limits
+
+- Replies and follow-up questions are not e-mailed; the maintainer copies them.
+- The reporter's answer to follow-up questions cannot be received; reports asking for more
+  information stay "Waiting for reporter".
+- One maintainer password, no user accounts. Rate limits are in memory (reset on restart).
+- Drafted fixes are not run against the target project's tests.
+- Duplicate check looks at up to 100 open issues; closed issues are not checked.
+- One worker per database. If it stops in the middle of an action, that action is marked
+  failed (never run twice) and must be checked by hand.
+- The public read-only dashboard shows report texts; use it only with demo data.
+- The README screenshot uses example data, not model output.
+
+## Not in the MVP
+
+- Public demo deployment (needs your server or hosting account and a demo token).
+- E-mail, multiple maintainers, comments on existing issues, platforms other than GitHub.
