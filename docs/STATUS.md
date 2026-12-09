@@ -81,7 +81,7 @@ machine, and the brief says not to call GitHub before a token is added.
 - Replies and follow-up questions are not e-mailed; the maintainer copies them.
 - The reporter's answer to follow-up questions cannot be received; reports asking for more
   information stay "Waiting for reporter".
-- One maintainer password, no user accounts. Rate limits are in memory (reset on restart).
+- One maintainer password, no user accounts. Rate limits are in memory (reset on restart). Per-client limits need `TEND_TRUST_PROXY=true` behind a proxy you control; without it, limits are shared by the whole server, so someone flooding the login form can lock the maintainer out for 15 minutes.
 - Drafted fixes are not run against the target project's tests.
 - Duplicate check looks at up to 100 open issues; closed issues are not checked.
 - One worker per database. If it stops in the middle of an action, that action is marked

@@ -44,17 +44,47 @@ export class RateLimiter {
   constructor(
     private readonly limit: number,
     private readonly windowMs: number,
+    private readonly maxKeys = 10_000,
   ) {}
 
   allow(key: string, now = Date.now()): boolean {
     const recent = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    // Delete and re-insert so the Map's insertion order is least-recently-used first.
+    this.hits.delete(key);
     if (recent.length >= this.limit) {
       this.hits.set(key, recent);
       return false;
     }
     recent.push(now);
     this.hits.set(key, recent);
-    if (this.hits.size > 10_000) this.hits.clear();
+    // Evict the least recently used keys. Never clear the whole map: that would let
+    // anyone reset every limit by sending requests from many different keys.
+    while (this.hits.size > this.maxKeys) {
+      const oldest = this.hits.keys().next().value;
+      if (oldest === undefined) break;
+      this.hits.delete(oldest);
+    }
     return true;
   }
+}
+
+/**
+ * Which key to rate-limit a request by.
+ *
+ * Forwarding headers are written by the client unless a reverse proxy you control
+ * overwrites them, so they are only read when TEND_TRUST_PROXY=true. Even then we take
+ * the right-most X-Forwarded-For entry: the one your own proxy appended. Without a
+ * trusted proxy every request shares one key, so limits apply to the whole server.
+ */
+export function rateLimitKey(
+  headers: { get(name: string): string | null },
+  trustProxy: boolean,
+): string {
+  if (!trustProxy) return 'all';
+  const forwarded = headers
+    .get('x-forwarded-for')
+    ?.split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return forwarded?.at(-1) || headers.get('x-real-ip')?.trim() || 'all';
 }

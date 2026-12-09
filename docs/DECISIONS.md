@@ -129,3 +129,12 @@ the public demo.
 
 `better-sqlite3` ships prebuilt binaries for Linux, macOS and Windows. Skipping install
 scripts avoids a source build that would need Python and a C++ compiler in the image.
+
+## D23. Rate limits do not trust forwarding headers by default
+
+`X-Forwarded-For` is written by the client unless a proxy overwrites it, so trusting it lets
+anyone pick a fresh "IP" per login attempt. Tend reads it only with `TEND_TRUST_PROXY=true`,
+and then takes the right-most entry (the one your proxy added). Every request also counts
+against a server-wide ceiling (30 sign-in attempts or 60 reports per window). The cost: an
+attacker can temporarily block sign-in for everyone. For a one-maintainer tool we judged
+that better than an unlimited password-guessing rate.

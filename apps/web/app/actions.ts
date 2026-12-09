@@ -19,6 +19,7 @@ import {
   looksLikeBot,
   parseReportForm,
   RateLimiter,
+  rateLimitKey,
   type ReportFormResult,
 } from '@/lib/report-form';
 import { getDb } from '@/lib/server';
@@ -30,12 +31,15 @@ import {
   sessionSecret,
 } from '@/lib/session';
 
+// Per-connection limits only mean something behind a trusted proxy (see rateLimitKey).
+// The global limits always apply, so spoofed headers cannot lift the ceiling.
 const reportLimiter = new RateLimiter(5, 10 * 60_000);
+const reportLimiterGlobal = new RateLimiter(60, 10 * 60_000);
 const loginLimiter = new RateLimiter(10, 15 * 60_000);
+const loginLimiterGlobal = new RateLimiter(30, 15 * 60_000);
 
 async function clientKey(): Promise<string> {
-  const h = await headers();
-  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'local';
+  return rateLimitKey(await headers(), process.env.TEND_TRUST_PROXY === 'true');
 }
 
 const text = (data: FormData, name: string) => {
@@ -54,7 +58,8 @@ export async function submitReport(
   const result = parseReportForm(data);
   if (looksLikeBot(data)) redirect('/report/thanks');
   if (!result.ok) return result;
-  if (!reportLimiter.allow(await clientKey())) {
+  const key = await clientKey();
+  if (!reportLimiterGlobal.allow('all') || !reportLimiter.allow(key)) {
     return {
       ...result,
       ok: false,
@@ -77,7 +82,8 @@ export async function login(_previous: string | null, data: FormData): Promise<s
   if (!process.env.TEND_ADMIN_PASSWORD) {
     return 'Sign-in is turned off: TEND_ADMIN_PASSWORD is not set on the server.';
   }
-  if (!loginLimiter.allow(await clientKey())) {
+  const key = await clientKey();
+  if (!loginLimiterGlobal.allow('all') || !loginLimiter.allow(key)) {
     return 'Too many attempts. Please wait 15 minutes.';
   }
   if (!passwordMatches(text(data, 'password'), process.env.TEND_ADMIN_PASSWORD)) {

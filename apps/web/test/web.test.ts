@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseDiff } from '../components/DiffView';
 import { itemHref } from '../lib/links';
-import { looksLikeBot, parseReportForm, RateLimiter } from '../lib/report-form';
+import { looksLikeBot, parseReportForm, RateLimiter, rateLimitKey } from '../lib/report-form';
 import { createSessionToken, passwordMatches, verifySessionToken } from '../lib/session';
 
 const form = (fields: Record<string, string>) => {
@@ -42,6 +42,26 @@ describe('report form', () => {
     expect(limiter.allow('a', 20)).toBe(false);
     expect(limiter.allow('b', 20)).toBe(true);
     expect(limiter.allow('a', 1500)).toBe(true);
+  });
+
+  it('evicts old keys one at a time instead of resetting every limit', () => {
+    const limiter = new RateLimiter(1, 60_000, 3);
+    expect(limiter.allow('victim', 0)).toBe(true);
+    expect(limiter.allow('victim', 1)).toBe(false);
+    // Flooding with new keys only pushes out the least recently used ones.
+    for (const key of ['x', 'y']) limiter.allow(key, 2);
+    expect(limiter.allow('victim', 3)).toBe(false);
+    for (const key of ['p', 'q', 'r']) limiter.allow(key, 4);
+    expect(limiter.allow('x', 5)).toBe(true);
+  });
+
+  it('ignores forwarding headers unless a trusted proxy is configured', () => {
+    const headers = new Headers({ 'x-forwarded-for': '1.2.3.4, 10.0.0.9', 'x-real-ip': '5.6.7.8' });
+    expect(rateLimitKey(headers, false)).toBe('all');
+    // Behind a trusted proxy, the right-most hop is the one the proxy itself added.
+    expect(rateLimitKey(headers, true)).toBe('10.0.0.9');
+    expect(rateLimitKey(new Headers({ 'x-real-ip': '5.6.7.8' }), true)).toBe('5.6.7.8');
+    expect(rateLimitKey(new Headers(), true)).toBe('all');
   });
 });
 
