@@ -13,3 +13,6 @@ coverage/
 .remember/
 .playwright-mcp/
 .claude/
+
+# The maintainer's private planning notes (kept locally, not published)
+docs/MVP_PROMPTS.md
