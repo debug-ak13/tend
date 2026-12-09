@@ -1,0 +1,652 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/*
+ * Tend's look: a plain working document. System fonts (no font downloads, so no calls to
+ * other servers), dark ink on white, one deep green for "go" and a brick red for "stop".
+ * Status is always written out in words, never shown by colour alone.
+ */
+
+:root {
+  --ink: #1b1f1d;
+  --ink-soft: #4a524e;
+  --paper: #ffffff;
+  --wash: #f2f4f1;
+  --rule: #cfd6d1;
+  --rule-strong: #9aa59e;
+  --go: #1f5c3f;
+  --go-wash: #e6f0ea;
+  --stop: #8a2c1f;
+  --stop-wash: #f8e9e6;
+  --wait: #6b4f00;
+  --wait-wash: #fbf3dc;
+  --focus: #1f5c3f;
+  --diff-add: #e4f2e8;
+  --diff-del: #fbe7e4;
+  --sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  --measure: 68ch;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  font-size: 106.25%; /* 17px */
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--go);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 0.5rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+p {
+  margin: 0 0 1rem;
+  max-width: var(--measure);
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--paper);
+  padding: 0.5rem 0.75rem;
+  z-index: 10;
+}
+
+/* --- Page frame ---------------------------------------------------------- */
+
+.site-header {
+  border-bottom: 1px solid var(--rule);
+}
+
+.site-header .inner,
+main.page {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.site-header .inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+}
+
+.wordmark {
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: 0.01em;
+}
+
+.site-header nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.site-header nav a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-header .who {
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+main.page {
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+
+.narrow {
+  max-width: 40rem;
+}
+
+.lead {
+  font-size: 1.1rem;
+  color: var(--ink-soft);
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.small {
+  font-size: 0.9rem;
+}
+
+/* --- Notices --------------------------------------------------------------- */
+
+.notice {
+  border-left: 4px solid var(--rule-strong);
+  background: var(--wash);
+  padding: 0.75rem 1rem;
+  margin: 0 0 1.5rem;
+  max-width: var(--measure);
+}
+
+.notice > :last-child {
+  margin-bottom: 0;
+}
+
+.notice.go {
+  border-color: var(--go);
+  background: var(--go-wash);
+}
+
+.notice.stop {
+  border-color: var(--stop);
+  background: var(--stop-wash);
+}
+
+.notice.wait {
+  border-color: var(--wait);
+  background: var(--wait-wash);
+}
+
+/* --- Forms ----------------------------------------------------------------- */
+
+.field {
+  margin: 0 0 1.25rem;
+}
+
+label,
+.label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.hint {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  margin: -0.1rem 0 0.4rem;
+}
+
+input[type='text'],
+input[type='password'],
+input[type='email'],
+textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  padding: 0.55rem 0.7rem;
+}
+
+textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+
+textarea.tall {
+  min-height: 16rem;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--stop);
+  border-width: 2px;
+}
+
+.error {
+  color: var(--stop);
+  font-weight: 600;
+  margin: 0.3rem 0 0;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+button,
+.button {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0.5rem 1.1rem;
+  cursor: pointer;
+  border: 2px solid var(--go);
+  background: var(--go);
+  color: #fff;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button:hover,
+.button:hover {
+  background: #174a32;
+  border-color: #174a32;
+}
+
+button.secondary {
+  background: var(--paper);
+  color: var(--go);
+}
+
+button.secondary:hover {
+  background: var(--go-wash);
+}
+
+button.stop {
+  background: var(--paper);
+  color: var(--stop);
+  border-color: var(--stop);
+}
+
+button.stop:hover {
+  background: var(--stop-wash);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* --- Status words ---------------------------------------------------------- */
+
+.status {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.status.new,
+.status.pending,
+.status.needs_info,
+.status.approved {
+  color: var(--wait);
+  background: var(--wait-wash);
+}
+
+.status.triaged {
+  color: var(--ink);
+  background: var(--wash);
+}
+
+.status.done,
+.status.executed {
+  color: var(--go);
+  background: var(--go-wash);
+}
+
+.status.rejected,
+.status.failed {
+  color: var(--stop);
+  background: var(--stop-wash);
+}
+
+/* --- Tables ----------------------------------------------------------------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.6rem 0.75rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+th {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  border-bottom-color: var(--rule-strong);
+}
+
+td.excerpt {
+  max-width: 32rem;
+}
+
+/* --- Report detail ---------------------------------------------------------- */
+
+.report-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .report-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.report-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--rule-strong);
+  padding-left: 1rem;
+  margin: 0 0 1.5rem;
+}
+
+dl.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0 0 1.5rem;
+}
+
+dl.facts dt {
+  color: var(--ink-soft);
+}
+
+dl.facts dd {
+  margin: 0;
+}
+
+/* --- Proposed actions: the approval queue ---------------------------------- */
+
+.proposal {
+  border-top: 2px solid var(--ink);
+  padding-top: 0.9rem;
+  margin-bottom: 2.75rem;
+}
+
+.proposal-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+/* The sentence that says exactly what will happen. */
+.consequence {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+  max-width: none;
+}
+
+.consequence .where {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.preview {
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1rem 1.1rem;
+  margin: 0 0 1rem;
+  background: var(--paper);
+}
+
+.preview .preview-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+}
+
+.preview .body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.preview .meta {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.labels li {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  background: var(--wash);
+  padding: 0 0.4rem;
+  border-radius: 3px;
+}
+
+details.edit {
+  margin: 0 0 1rem;
+}
+
+details.edit summary {
+  cursor: pointer;
+  color: var(--go);
+  font-weight: 600;
+}
+
+details.edit[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.outcome {
+  margin: 0.25rem 0 0;
+}
+
+/* --- Diff viewer --------------------------------------------------------------- */
+
+.diff {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow-x: auto;
+  margin: 0 0 1rem;
+}
+
+.diff table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.diff td {
+  border: 0;
+  padding: 0 0.75rem;
+  white-space: pre;
+}
+
+.diff .sign {
+  user-select: none;
+  width: 1.5rem;
+  color: var(--ink-soft);
+}
+
+.diff tr.add {
+  background: var(--diff-add);
+}
+
+.diff tr.del {
+  background: var(--diff-del);
+}
+
+.diff tr.hunk td {
+  color: var(--ink-soft);
+  background: var(--wash);
+}
+
+.diff tr.file td {
+  font-weight: 700;
+  background: var(--wash);
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+/* --- Audit log --------------------------------------------------------------- */
+
+.audit td.details {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  max-width: 28rem;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Markdown preview -------------------------------------------------------- */
+
+.markdown {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.markdown h4 {
+  font-size: 0.95rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.markdown h4:first-child {
+  margin-top: 0;
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol {
+  margin: 0 0 0.6rem;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 1.4rem;
+}
+
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 1rem 0 0.6rem;
+}
+
+.markdown em {
+  color: var(--ink-soft);
+}
+
+/* --- Tables become stacked rows on small screens -------------------------------- */
+
+@media (max-width: 640px) {
+  table.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  table.stack tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  table.stack td {
+    display: block;
+    border: 0;
+    padding: 0.1rem 0;
+    max-width: none;
+  }
+
+  table.stack td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+}

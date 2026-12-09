@@ -219,3 +219,12 @@ export function listLocalGitHubItems(db: Db): LocalGitHubItem[] {
     createdAt: r.created_at,
   }));
 }
+
+/** For the dashboard: the files Tend committed to a branch in the local stand-in. */
+export function listLocalBranchFiles(db: Db, branch: string): { path: string; message: string }[] {
+  return db
+    .prepare(
+      'SELECT path, commit_message AS message FROM local_github_files WHERE branch = ? ORDER BY path',
+    )
+    .all(branch) as { path: string; message: string }[];
+}
