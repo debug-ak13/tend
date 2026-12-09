@@ -14,3 +14,8 @@ export { LocalGitHubClient, listLocalGitHubItems, type LocalGitHubItem } from '.
 export * from './pipeline/triage';
 export * from './runtime';
 export * from './worker';
+export { GuardedGitHubClient, assertWritablePath } from './github/guards';
+export { OctokitGitHubClient, checkRequest } from './github/octokit';
+export { applyEdits, EditError } from './fix/edits';
+export { createFixDrafter } from './fix/draft';
+export * from './executor';

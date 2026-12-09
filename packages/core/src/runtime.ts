@@ -5,9 +5,13 @@
 
 import { readConfig, loadEnvFile, type TendConfig } from './config';
 import { databasePath, openDatabase, type Db } from './db/database';
+import { createFixDrafter } from './fix/draft';
+import { GuardedGitHubClient } from './github/guards';
 import { LocalGitHubClient } from './github/local';
+import { OctokitGitHubClient } from './github/octokit';
 import type { GitHubClient } from './github/types';
 import { createProviderFromEnv } from './llm/providers';
+import type { FixDrafter } from './pipeline/triage';
 import type { LLMProvider } from './types';
 
 export function openDatabaseFromEnv(): { db: Db; config: TendConfig } {
@@ -16,11 +20,24 @@ export function openDatabaseFromEnv(): { db: Db; config: TendConfig } {
   return { db: openDatabase(databasePath(config.dataDir)), config };
 }
 
+/** The GitHub client for the configured mode, always wrapped in the safety guards. */
 export function createGitHubClient(db: Db, config: TendConfig): GitHubClient {
   if (config.githubMode === 'github') {
-    throw new Error('TEND_GITHUB_MODE=github is not available yet.');
+    if (!config.githubToken) {
+      throw new Error('TEND_GITHUB_MODE=github needs TEND_GITHUB_TOKEN to be set.');
+    }
+    if (!process.env.TEND_TARGET_REPO) {
+      throw new Error('TEND_GITHUB_MODE=github needs TEND_TARGET_REPO (owner/name) to be set.');
+    }
+    return new GuardedGitHubClient(
+      new OctokitGitHubClient(config.targetRepo, config.githubToken),
+      config.targetRepo,
+    );
   }
-  return new LocalGitHubClient(db, config.localRepoDir, config.targetRepo);
+  return new GuardedGitHubClient(
+    new LocalGitHubClient(db, config.localRepoDir, config.targetRepo),
+    config.targetRepo,
+  );
 }
 
 export interface Runtime {
@@ -28,9 +45,12 @@ export interface Runtime {
   config: TendConfig;
   llm: LLMProvider;
   github: GitHubClient;
+  fixDrafter: FixDrafter;
 }
 
 export function createRuntimeFromEnv(): Runtime {
   const { db, config } = openDatabaseFromEnv();
-  return { db, config, llm: createProviderFromEnv(), github: createGitHubClient(db, config) };
+  const llm = createProviderFromEnv();
+  const github = createGitHubClient(db, config);
+  return { db, config, llm, github, fixDrafter: createFixDrafter({ llm, github }) };
 }
