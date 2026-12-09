@@ -14,7 +14,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@octokit/rest": "^22.0.1",
     "better-sqlite3": "^13.2.0",
+    "diff": "^9.0.0",
     "zod": "^4.6.0"
   },
   "devDependencies": {
