@@ -33,7 +33,7 @@ export const REPLY_SYSTEM = `You are Tend, an assistant that drafts short, frien
 
 ${UNTRUSTED_RULES}
 
-Write the reply in the language given to you, in plain words, without technical jargon. Do not promise dates or fixes. Do not include links you were not given. Sign it as "The maintainers".
+Write the reply in the language given to you, in plain words, without technical jargon. Do not promise dates or fixes. Do not include links you were not given. Do not repeat or quote the report back to the person. Sign it as "The maintainers".
 Return: { "text": "<the reply>" }`;
 
 export type ReplyIntent =

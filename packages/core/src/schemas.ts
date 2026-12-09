@@ -21,12 +21,14 @@ const looseNumber = z.preprocess((value) => {
 // Language model outputs
 // ---------------------------------------------------------------------------
 
+const languageCode = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/, 'Use an ISO 639-1 code such as "en" or "el"');
+
 export const triageOutputSchema = z.object({
-  language: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/, 'Use an ISO 639-1 code such as "en" or "el"'),
+  language: languageCode,
   category: z.enum(['bug', 'question', 'feature', 'spam']),
   confidence: z.preprocess(
     (value) => (typeof value === 'string' ? Number(value) : value),
@@ -34,10 +36,16 @@ export const triageOutputSchema = z.object({
   ),
   summary: trimmed(600),
   title: trimmed(120),
-  duplicateOfIssue: looseNumber.optional().default(null),
   missingInfoQuestions: z.array(trimmed(300)).max(5).default([]),
 });
-export type TriageOutput = z.infer<typeof triageOutputSchema>;
+/** The triage answer plus the result of the separate duplicate check. */
+export type TriageOutput = z.infer<typeof triageOutputSchema> & { duplicateOfIssue: number | null };
+
+export const duplicateOutputSchema = z.object({
+  duplicateOfIssue: looseNumber.optional().default(null),
+});
+
+export const languageOutputSchema = z.object({ language: languageCode });
 
 export const issueDraftOutputSchema = z.object({
   title: trimmed(120),

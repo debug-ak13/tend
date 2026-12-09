@@ -5,7 +5,7 @@
 import { openDatabase } from '../src/db/database';
 import type { CreatedItem, FileChange, GitHubClient, IssueSummary } from '../src/github/types';
 import { ISSUE_SYSTEM, REPLY_SYSTEM } from '../src/prompts/drafts';
-import { TRIAGE_SYSTEM } from '../src/prompts/triage';
+import { DUPLICATE_SYSTEM, LANGUAGE_SYSTEM, TRIAGE_SYSTEM } from '../src/prompts/triage';
 import type { LLMCompleteOptions, LLMProvider } from '../src/types';
 
 export const memoryDb = () => openDatabase(':memory:');
@@ -23,7 +23,9 @@ export class ScriptedLLM implements LLMProvider {
   async complete(opts: LLMCompleteOptions): Promise<string> {
     this.calls.push(structuredClone(opts));
     const kind = promptKind(opts.system);
-    const entry = this.answers[kind];
+    // The duplicate check defaults to "no duplicate", so tests only script it when it matters.
+    const entry =
+      this.answers[kind] ?? (kind === 'duplicate' ? { duplicateOfIssue: null } : undefined);
     if (entry === undefined) throw new Error(`ScriptedLLM has no answer for "${kind}"`);
     let answer: Answer;
     if (Array.isArray(entry)) {
@@ -41,10 +43,13 @@ export class ScriptedLLM implements LLMProvider {
   }
 }
 
-export type PromptKind = 'triage' | 'issue' | 'reply' | 'pick_files' | 'fix' | 'other';
+export type PromptKind =
+  'triage' | 'duplicate' | 'language' | 'issue' | 'reply' | 'pick_files' | 'fix' | 'other';
 
 export function promptKind(system: string): PromptKind {
   if (system.startsWith(TRIAGE_SYSTEM)) return 'triage';
+  if (system.startsWith(DUPLICATE_SYSTEM)) return 'duplicate';
+  if (system.startsWith(LANGUAGE_SYSTEM)) return 'language';
   if (system.startsWith(ISSUE_SYSTEM)) return 'issue';
   if (system.startsWith(REPLY_SYSTEM)) return 'reply';
   if (system.includes('TEND_PICK_FILES')) return 'pick_files';
@@ -118,7 +123,6 @@ export const triageAnswer = (overrides: Record<string, unknown> = {}) => ({
   confidence: 0.9,
   summary: 'Events are shown in the wrong order.',
   title: 'Events list is not sorted by date',
-  duplicateOfIssue: null,
   missingInfoQuestions: [],
   ...overrides,
 });

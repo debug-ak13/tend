@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { applyEdits, EditError } from '../src/fix/edits';
-import { createFixDrafter } from '../src/fix/draft';
+import { createFixDrafter, isTestFile } from '../src/fix/draft';
 import { FakeGitHub, issueAnswer, ScriptedLLM, triageAnswer } from './helpers';
 import { issueDraftOutputSchema, triageOutputSchema } from '../src/schemas';
 
@@ -57,7 +57,7 @@ describe('applyEdits', () => {
 });
 
 describe('createFixDrafter', () => {
-  const triage = triageOutputSchema.parse(triageAnswer());
+  const triage = { ...triageOutputSchema.parse(triageAnswer()), duplicateOfIssue: null };
   const issue = issueDraftOutputSchema.parse(issueAnswer);
   const report = { id: 'r1', createdAt: '', text: 'x', status: 'new' as const };
   const github = () =>
@@ -121,6 +121,60 @@ describe('createFixDrafter', () => {
     });
     expect(payload).toBeNull();
     expect(note).toContain('not found');
+  });
+
+  it('proposes nothing when the model only edits tests', async () => {
+    const llm = new ScriptedLLM({
+      pick_files: { paths: ['src/events.js', 'test/events.test.js'] },
+      fix: {
+        ...goodFix,
+        edits: [{ path: 'test/events.test.js', find: 'sortByDate', replace: 'sortByDate' + ' ' }],
+      },
+    });
+    const { payload, note } = await createFixDrafter({ llm, github: github() }).draftFix({
+      report,
+      triage,
+      issue,
+    });
+    expect(payload).toBeNull();
+    expect(note).toContain('only changed test files');
+  });
+
+  it('warns when a fix also changes tests', async () => {
+    const llm = new ScriptedLLM({
+      pick_files: { paths: ['src/events.js', 'test/events.test.js'] },
+      fix: {
+        ...goodFix,
+        edits: [
+          ...goodFix.edits,
+          { path: 'test/events.test.js', find: "test('sorts'", replace: "test('sorts dates'" },
+        ],
+      },
+    });
+    const { payload, note } = await createFixDrafter({ llm, github: github() }).draftFix({
+      report,
+      triage,
+      issue,
+    });
+    expect(payload).not.toBeNull();
+    expect(note).toContain('also changes tests (test/events.test.js)');
+    expect(payload!.explanation).toContain('check they were not weakened');
+  });
+
+  it('recognises common test file names', () => {
+    for (const path of [
+      'test/a.js',
+      'src/__tests__/x.tsx',
+      'a.spec.ts',
+      'pkg/b.test.mjs',
+      'tests/test_x.py',
+      'x_test.go',
+    ]) {
+      expect(isTestFile(path)).toBe(true);
+    }
+    for (const path of ['src/events.js', 'src/testing-utils.js', 'contest.js']) {
+      expect(isTestFile(path)).toBe(false);
+    }
   });
 
   it('proposes nothing when the edit targets CI configuration', async () => {

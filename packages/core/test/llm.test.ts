@@ -96,6 +96,70 @@ describe('OpenAICompatibleProvider', () => {
     expect((requests[0]!.init.headers as Record<string, string>).authorization).toBeUndefined();
   });
 
+  it('asks for a stream and joins the streamed pieces, even when split mid-line', async () => {
+    const events = [
+      { choices: [{ delta: { role: 'assistant' } }] },
+      { choices: [{ delta: { content: '{"ok":' } }] },
+      { choices: [{ delta: { content: 'true}' } }] },
+    ];
+    const text = events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') + 'data: [DONE]\n\n';
+    const chunks = [text.slice(0, 25), text.slice(25, 70), text.slice(70)];
+    const requests: RequestInit[] = [];
+    const impl = (async (_url: string, init: RequestInit) => {
+      requests.push(init);
+      const body = new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+          controller.close();
+        },
+      });
+      return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+    }) as unknown as typeof fetch;
+    const provider = new OpenAICompatibleProvider({
+      baseUrl: 'http://x/v1',
+      model: 'm',
+      fetchImpl: impl,
+    });
+    const answer = await provider.complete({
+      system: 's',
+      messages: [{ role: 'user', content: 'x' }],
+    });
+    expect(answer).toBe('{"ok":true}');
+    expect(JSON.parse(requests[0]!.body as string).stream).toBe(true);
+  });
+
+  it('reads a stream with CRLF line endings that ends without [DONE]', async () => {
+    const impl = (async () =>
+      new Response(
+        'data: {"choices":[{"delta":{"content":"{\\"a\\":"}}]}\r\n\r\n' +
+          'data: {"choices":[{"delta":{"content":"1}"}}]}\r\n\r\n',
+        { headers: { 'content-type': 'text/event-stream; charset=utf-8' } },
+      )) as unknown as typeof fetch;
+    const provider = new OpenAICompatibleProvider({
+      baseUrl: 'http://x/v1',
+      model: 'm',
+      fetchImpl: impl,
+    });
+    await expect(
+      provider.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }),
+    ).resolves.toBe('{"a":1}');
+  });
+
+  it('reports an error sent inside the stream', async () => {
+    const impl = (async () =>
+      new Response('data: {"error":{"message":"model not found"}}\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      })) as unknown as typeof fetch;
+    const provider = new OpenAICompatibleProvider({
+      baseUrl: 'http://x/v1',
+      model: 'm',
+      fetchImpl: impl,
+    });
+    await expect(
+      provider.complete({ system: 's', messages: [{ role: 'user', content: 'x' }] }),
+    ).rejects.toThrow(/model not found/);
+  });
+
   it('sends the API key when one is set and reports HTTP errors', async () => {
     const { impl, requests } = fakeFetch({ error: 'bad key' }, 401);
     const provider = new OpenAICompatibleProvider({

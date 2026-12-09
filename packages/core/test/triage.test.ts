@@ -52,7 +52,8 @@ describe('triageReport', () => {
     const db = memoryDb();
     const report = createReport(db, { text: 'Search with accents finds nothing' });
     const llm = new ScriptedLLM({
-      triage: triageAnswer({ duplicateOfIssue: 1 }),
+      triage: triageAnswer(),
+      duplicate: { duplicateOfIssue: 1 },
       reply: { text: 'Thanks! We already track this as issue #1.' },
     });
     const result = await triageReport(report, { llm, github: new FakeGitHub({}, existingIssues) });
@@ -65,7 +66,8 @@ describe('triageReport', () => {
     const db = memoryDb();
     const report = createReport(db, { text: 'Something broke' });
     const llm = new ScriptedLLM({
-      triage: triageAnswer({ duplicateOfIssue: '#99' }),
+      triage: triageAnswer(),
+      duplicate: { duplicateOfIssue: '#99' },
       issue: issueAnswer,
       reply: { text: 'Thanks.' },
     });
@@ -111,6 +113,87 @@ describe('triageReport', () => {
     const result = await triageReport(report, { llm, github: new FakeGitHub() });
     expect(result.actions.map((a) => a.kind)).toEqual(['reply_to_reporter']);
     expect(result.triage.missingInfoQuestions).toEqual([]);
+  });
+
+  it('asks again when the language does not match the text, and keeps the better answer', async () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: 'Es wäre schön, die Liste als PDF zu drucken.' });
+    const llm = new ScriptedLLM({
+      triage: triageAnswer({ category: 'feature', language: 'el' }),
+      language: { language: 'de' },
+      reply: { text: 'Danke!' },
+    });
+    const result = await triageReport(report, { llm, github: new FakeGitHub() });
+    expect(result.language).toBe('de');
+    expect(llm.callsOf('language')).toHaveLength(1);
+    expect(llm.callsOf('reply')[0]!.messages[0]!.content).toContain('language "de"');
+  });
+
+  it('falls back to the writing system when the model keeps naming the wrong language', async () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: 'Η σελίδα δεν ανοίγει καθόλου.' });
+    const llm = new ScriptedLLM({
+      triage: triageAnswer({ category: 'question', language: 'en' }),
+      language: { language: 'en' },
+      reply: { text: 'Ευχαριστούμε!' },
+    });
+    const result = await triageReport(report, { llm, github: new FakeGitHub() });
+    expect(result.language).toBe('el');
+    expect(result.notes.join(' ')).toMatch(/Language uncertain/);
+  });
+
+  it('falls back to English when the model keeps naming a language the text cannot be in', async () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: 'The search box does not find anything.' });
+    const llm = new ScriptedLLM({
+      triage: triageAnswer({ category: 'question', language: 'el' }),
+      language: { language: 'el' },
+      reply: { text: 'Thanks!' },
+    });
+    const result = await triageReport(report, { llm, github: new FakeGitHub() });
+    expect(result.language).toBe('en');
+    expect(result.notes.join(' ')).toMatch(/Language uncertain/);
+  });
+
+  it('keeps open issues out of the triage prompt and checks duplicates separately', async () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: greekReport });
+    const llm = new ScriptedLLM({
+      triage: triageAnswer({ language: 'el' }),
+      issue: issueAnswer,
+      reply: { text: 'Ευχαριστούμε!' },
+    });
+    await triageReport(report, { llm, github: new FakeGitHub({}, existingIssues) });
+    expect(llm.callsOf('triage')[0]!.messages[0]!.content).not.toContain('accented Greek letters');
+    expect(llm.callsOf('duplicate')[0]!.messages[0]!.content).toContain('accented Greek letters');
+  });
+
+  it('keeps the triage when the duplicate or second language check fails', async () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: 'The calendar button would help.' });
+    const llm = new ScriptedLLM({
+      triage: triageAnswer({ category: 'feature', language: 'el' }),
+      language: 'not json at all',
+      duplicate: 'not json either',
+      reply: { text: 'Thanks!' },
+    });
+    const result = await triageReport(report, { llm, github: new FakeGitHub({}, existingIssues) });
+    expect(result.language).toBe('en');
+    expect(result.triage.duplicateOfIssue).toBeUndefined();
+    expect(result.actions.map((a) => a.kind)).toEqual(['create_issue', 'reply_to_reporter']);
+    expect(result.notes.join(' ')).toMatch(/Duplicate check skipped/);
+    expect(result.notes.join(' ')).toMatch(/Second language check failed/);
+  });
+
+  it('does not run the duplicate check for questions', async () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: 'How do I add my event?' });
+    const llm = new ScriptedLLM({
+      triage: triageAnswer({ category: 'question' }),
+      reply: { text: 'Thanks!' },
+    });
+    await triageReport(report, { llm, github: new FakeGitHub({}, existingIssues) });
+    expect(llm.callsOf('duplicate')).toHaveLength(0);
   });
 
   it('turns feature requests into an enhancement issue and a reply', async () => {

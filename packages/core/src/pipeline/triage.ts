@@ -9,9 +9,18 @@ import type { GitHubClient, IssueSummary } from '../github/types';
 import { completeJson } from '../llm/json';
 import { ISSUE_SYSTEM, issueUserPrompt, REPLY_SYSTEM, replyUserPrompt } from '../prompts/drafts';
 import type { ReplyIntent } from '../prompts/drafts';
-import { TRIAGE_SYSTEM, triageUserPrompt } from '../prompts/triage';
 import {
+  DUPLICATE_SYSTEM,
+  duplicateUserPrompt,
+  LANGUAGE_SYSTEM,
+  languageUserPrompt,
+  TRIAGE_SYSTEM,
+  triageUserPrompt,
+} from '../prompts/triage';
+import {
+  duplicateOutputSchema,
   issueDraftOutputSchema,
+  languageOutputSchema,
   replyOutputSchema,
   triageOutputSchema,
   type IssueDraftOutput,
@@ -25,6 +34,7 @@ import {
   type NewActionInput,
 } from '../store';
 import type { LLMProvider, Report, ReportStatus, Triage } from '../types';
+import { fallbackLanguage, languageFitsText } from './language';
 
 /** Drafts a code fix for a bug. Provided by the GitHub integration; optional. */
 export interface FixDrafter {
@@ -86,12 +96,60 @@ export async function triageReport(report: Report, deps: PipelineDeps): Promise<
     notes.push(`Duplicate check skipped: could not list open issues (${(err as Error).message}).`);
   }
 
-  const t = await completeJson(deps.llm, {
+  const first = await completeJson(deps.llm, {
     system: TRIAGE_SYSTEM,
-    user: triageUserPrompt(report.text, openIssues),
+    user: triageUserPrompt(report.text),
     schema: triageOutputSchema,
     maxTokens: 800,
   });
+
+  // Check the language against the text's writing system; ask once more if they disagree.
+  // These two follow-up calls are checks on a triage that already succeeded, so a failure in
+  // them is noted for the maintainer instead of throwing the whole triage away.
+  let language = first.language;
+  if (!languageFitsText(language, report.text)) {
+    let second: string | undefined;
+    try {
+      second = (
+        await completeJson(deps.llm, {
+          system: LANGUAGE_SYSTEM,
+          user: languageUserPrompt(report.text),
+          schema: languageOutputSchema,
+          maxTokens: 50,
+        })
+      ).language;
+    } catch (err) {
+      notes.push(`Second language check failed: ${(err as Error).message}`);
+    }
+    if (second !== undefined && languageFitsText(second, report.text)) {
+      language = second;
+    } else {
+      language = fallbackLanguage(report.text);
+      notes.push(
+        `Language uncertain: the model said "${first.language}"` +
+          (second !== undefined ? `, then "${second}"` : '') +
+          `, which does not match the text's alphabet. Using "${language}"; check before replying.`,
+      );
+    }
+  }
+
+  // Separate duplicate check, only where a duplicate matters.
+  let suggestedDuplicate: number | null = null;
+  if ((first.category === 'bug' || first.category === 'feature') && openIssues.length > 0) {
+    try {
+      suggestedDuplicate = (
+        await completeJson(deps.llm, {
+          system: DUPLICATE_SYSTEM,
+          user: duplicateUserPrompt(first.summary, openIssues),
+          schema: duplicateOutputSchema,
+          maxTokens: 50,
+        })
+      ).duplicateOfIssue;
+    } catch (err) {
+      notes.push(`Duplicate check skipped: ${(err as Error).message}`);
+    }
+  }
+  const t: TriageOutput = { ...first, language, duplicateOfIssue: suggestedDuplicate };
 
   // The model may only point at an issue that really exists and is open.
   let duplicateOf = t.duplicateOfIssue ?? undefined;

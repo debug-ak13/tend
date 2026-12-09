@@ -54,6 +54,15 @@ function slug(text: string): string {
   );
 }
 
+/** Test files by common naming conventions. Exported for tests. */
+export function isTestFile(path: string): boolean {
+  return (
+    /(^|\/)(test|tests|__tests__|spec|specs)\//.test(path) ||
+    /\.(test|spec)\.[cm]?[jt]sx?$/.test(path) ||
+    /(^|\/)test_[^/]+\.py$|_test\.(py|go)$/.test(path)
+  );
+}
+
 export function createFixDrafter(deps: { llm: LLMProvider; github: GitHubClient }): FixDrafter {
   return {
     async draftFix({ triage, issue }) {
@@ -109,6 +118,15 @@ export function createFixDrafter(deps: { llm: LLMProvider; github: GitHubClient 
         };
       }
 
+      // A "fix" that only edits tests cannot fix the bug, and can hide it: in a measured run
+      // a small model changed a test's expected value so the broken code would pass.
+      if (fix.edits.every((edit) => isTestFile(edit.path))) {
+        return {
+          payload: null,
+          note: 'No fix proposed: the model only changed test files, which cannot fix the bug.',
+        };
+      }
+
       let diff: string;
       try {
         diff = applyEdits(originals, fix.edits).diff;
@@ -119,17 +137,25 @@ export function createFixDrafter(deps: { llm: LLMProvider; github: GitHubClient 
         throw err;
       }
 
+      // A fix may also change tests (for example to add one), but a changed test can just as
+      // well hide the bug, so say so where the maintainer will see it.
+      const testFiles = [...new Set(fix.edits.map((e) => e.path).filter(isTestFile))];
+      const testWarning =
+        testFiles.length > 0
+          ? ` Warning: it also changes tests (${testFiles.join(', ')}); check they were not weakened.`
+          : '';
+
       const payload: OpenDraftPrPayload = {
         title: `Fix: ${issue.title}`.slice(0, 200),
         body: `${fix.explanation || 'Proposed fix.'}\n\n---\n_Drafted by Tend and approved by a maintainer. Tend has not run the tests: please review and test before merging._`,
         branchName: `tend/fix-${slug(issue.title)}-${randomBytes(3).toString('hex')}`,
-        explanation: fix.explanation,
+        explanation: `${fix.explanation}${testWarning}`.trim().slice(0, 2000),
         edits: fix.edits,
         diff,
       };
       return {
         payload,
-        note: `Fix proposed: changes ${[...new Set(fix.edits.map((e) => e.path))].join(', ')}.`,
+        note: `Fix proposed: changes ${[...new Set(fix.edits.map((e) => e.path))].join(', ')}.${testWarning}`,
       };
     },
   };
