@@ -12,3 +12,4 @@ coverage/
 *.tsbuildinfo
 .remember/
 .playwright-mcp/
+.claude/

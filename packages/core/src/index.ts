@@ -10,7 +10,12 @@ export { openDatabase, migrate, databasePath, type Db } from './db/database';
 export * from './llm/providers';
 export { completeJson, extractJson } from './llm/json';
 export * from './github/types';
-export { LocalGitHubClient, listLocalGitHubItems, type LocalGitHubItem } from './github/local';
+export {
+  LocalGitHubClient,
+  listLocalGitHubItems,
+  listLocalBranchFiles,
+  type LocalGitHubItem,
+} from './github/local';
 export * from './pipeline/triage';
 export * from './runtime';
 export * from './worker';

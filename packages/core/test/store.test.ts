@@ -9,6 +9,7 @@ import {
   failInterruptedActions,
   getAction,
   getReport,
+  listActions,
   listAuditEvents,
   markActionExecuted,
   rejectAction,
@@ -164,5 +165,43 @@ describe('proposed actions', () => {
     expect(getAction(db, issue.id)!.status).toBe('rejected');
     expect(getAction(db, reply.id)!.status).toBe('rejected');
     expect(getReport(db, report.id)!.status).toBe('rejected');
+  });
+
+  it('rejecting a report also cancels approved actions that have not started', () => {
+    const { db, report, issue, reply } = seed();
+    approveAction(db, issue.id, 'maintainer');
+    approveAction(db, reply.id, 'maintainer');
+    const running = claimApprovedAction(db)!;
+    rejectReport(db, report.id, 'maintainer');
+    // The one already running is left alone; the one still waiting never runs.
+    expect(getAction(db, running.id)!.status).toBe('approved');
+    const other = running.id === issue.id ? reply.id : issue.id;
+    expect(getAction(db, other)!.status).toBe('rejected');
+    markActionExecuted(db, running.id, {});
+    expect(claimApprovedAction(db)).toBeUndefined();
+  });
+
+  it('a late triage result cannot bring back a rejected report', () => {
+    const db = memoryDb();
+    const report = createReport(db, { text: 'Still thinking about this one' });
+    rejectReport(db, report.id, 'maintainer');
+    const saved = saveTriageResult(db, {
+      triage: {
+        reportId: report.id,
+        category: 'bug',
+        confidence: 0.9,
+        summary: 'x',
+        missingInfoQuestions: [],
+      },
+      detectedLanguage: 'en',
+      status: 'triaged',
+      actions: [{ kind: 'reply_to_reporter', payload: { language: 'en', text: 'Thanks!' } }],
+    });
+    expect(saved).toEqual([]);
+    expect(getReport(db, report.id)!.status).toBe('rejected');
+    expect(listActions(db, { reportId: report.id })).toHaveLength(0);
+    expect(listAuditEvents(db, { refIds: [report.id] }).map((e) => e.event)).toContain(
+      'triage.discarded',
+    );
   });
 });

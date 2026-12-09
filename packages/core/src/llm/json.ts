@@ -12,13 +12,20 @@ import { LLMError } from './providers';
  * sentence before or after the object.
  */
 export function extractJson(text: string): unknown {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  const candidate = (fenced?.[1] ?? text).trim();
-  try {
-    return JSON.parse(candidate);
-  } catch {
-    // Fall through to scanning for the outermost object.
+  // Try the answer as it is first: JSON string values may themselves contain ``` fences
+  // (a README edit, a quoted log), so a fence regex must not run before this.
+  const attempts = [text.trim()];
+  // A whole answer wrapped in one fence. Greedy, so inner fences stay inside the match.
+  const wrapped = /^\s*```(?:json)?\s*([\s\S]*)```\s*$/i.exec(text);
+  if (wrapped) attempts.push(wrapped[1]!.trim());
+  for (const attempt of attempts) {
+    try {
+      return JSON.parse(attempt);
+    } catch {
+      // Try the next form, then scan for the outermost object.
+    }
   }
+  const candidate = text;
   const start = candidate.indexOf('{');
   if (start === -1) throw new Error('No JSON object found in the answer.');
   let depth = 0;

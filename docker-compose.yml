@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+#   cp .env.example .env    # then set TEND_ADMIN_PASSWORD and TEND_SESSION_SECRET
+#   docker compose up --build
+#
+# With a local model in Docker as well:
+#   docker compose --profile ollama up --build
+#   docker compose exec ollama ollama pull qwen2.5:7b-instruct
+# and set TEND_LLM_BASE_URL=http://ollama:11434/v1 in .env.
+
+services:
+  web:
+    build: .
+    command: ['npm', 'run', 'start', '-w', '@tend/web']
+    ports:
+      - '3000:3000'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TEND_DATA_DIR: /data
+      TEND_LOCAL_REPO_DIR: /app/demo-app
+    volumes:
+      - tend-data:/data
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ['npm', 'run', 'start', '-w', '@tend/worker']
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TEND_DATA_DIR: /data
+      TEND_LOCAL_REPO_DIR: /app/demo-app
+    volumes:
+      - tend-data:/data
+    restart: unless-stopped
+    # Reaches Ollama running on the host machine at http://host.docker.internal:11434/v1
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  ollama:
+    image: ollama/ollama
+    profiles: ['ollama']
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  tend-data:
+  ollama-models:

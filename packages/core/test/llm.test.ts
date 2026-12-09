@@ -26,6 +26,13 @@ describe('extractJson', () => {
   it('fails clearly when there is no object', () => {
     expect(() => extractJson('no json here')).toThrow(/No JSON object/);
   });
+
+  it('keeps code fences that are inside JSON strings', () => {
+    const answer = JSON.stringify({ replace: 'Run:\n```sh\nnpm test\n```\n', n: 1 });
+    expect(extractJson(answer)).toEqual(JSON.parse(answer));
+    expect(extractJson('```json\n' + answer + '\n```')).toEqual(JSON.parse(answer));
+    expect(extractJson('Here it is: ' + answer)).toEqual(JSON.parse(answer));
+  });
 });
 
 describe('completeJson', () => {

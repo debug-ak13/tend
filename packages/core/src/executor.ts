@@ -66,6 +66,18 @@ export async function performAction(
       const body = issueNumber ? `${p.body}\n\nRefs #${issueNumber}` : p.body;
 
       await deps.github.createBranch(p.branchName, base);
+      // The default branch may have moved between reading and branching. Commits replace
+      // whole files, so check the new branch still holds exactly what the edits were applied
+      // to; otherwise someone else's change would be silently undone. The empty branch stays
+      // behind in that case, because Tend never deletes anything.
+      for (const [path, content] of originals) {
+        if ((await deps.github.readFile(path, p.branchName)) !== content) {
+          throw new Error(
+            `"${path}" changed on ${base} while the pull request was being prepared. ` +
+              `Nothing was committed; branch ${p.branchName} can be deleted.`,
+          );
+        }
+      }
       await deps.github.commitFiles({
         branch: p.branchName,
         message: p.title,
@@ -82,15 +94,13 @@ export async function performAction(
 
     case 'reply_to_reporter':
     case 'ask_followup': {
-      const p =
-        action.kind === 'reply_to_reporter'
-          ? replyPayloadSchema.parse(payload)
-          : askFollowupPayloadSchema.parse(payload);
+      if (action.kind === 'reply_to_reporter') replyPayloadSchema.parse(payload);
+      else askFollowupPayloadSchema.parse(payload);
       // Sending e-mail is not part of the MVP. The approved text is stored as sent and shown
-      // in the dashboard, so the maintainer can pass it on.
+      // in the dashboard, so the maintainer can pass it on. The result goes into the audit
+      // log, so it does not repeat the reporter's contact details.
       return {
         delivery: 'stored',
-        to: p.to ?? null,
         note: 'Marked as sent. Tend does not send e-mail yet; copy the text to the reporter.',
       };
     }
@@ -98,7 +108,11 @@ export async function performAction(
 }
 
 /** Run every approved action that is waiting. Returns how many were attempted. */
-export async function runApprovedActions(db: Db, deps: ExecutorDeps): Promise<number> {
+export async function runApprovedActions(
+  db: Db,
+  deps: ExecutorDeps,
+  onError?: (actionId: string, message: string) => void,
+): Promise<number> {
   let count = 0;
   for (;;) {
     const action = claimApprovedAction(db);
@@ -108,6 +122,7 @@ export async function runApprovedActions(db: Db, deps: ExecutorDeps): Promise<nu
       markActionExecuted(db, action.id, await performAction(db, action, deps));
     } catch (err) {
       markActionFailed(db, action.id, (err as Error).message);
+      onError?.(action.id, (err as Error).message);
     }
   }
 }

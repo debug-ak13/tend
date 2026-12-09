@@ -16,7 +16,11 @@ Return:
 
 export function issueUserPrompt(reportText: string, triage: TriageOutput): string {
   const report = untrusted('report', reportText);
-  return `Maintainer summary (written by you earlier): ${triage.summary}
+  // The summary was produced by a model reading the same untrusted report, so it gets the
+  // same treatment: data inside a delimited block, never instructions.
+  const summary = untrusted('summary', triage.summary);
+  return `A short summary of the report, made earlier from it:
+${summary.text}
 The report is written in language "${triage.language}".
 
 The report:
@@ -46,7 +50,7 @@ function intentInstructions(intent: ReplyIntent): string {
     case 'duplicate':
       return `Thank them. Say the maintainers already know about this problem and are tracking it as issue #${intent.issueNumber}.`;
     case 'need_info':
-      return `Thank them. Say that to look into it, the maintainers need a little more information, and ask these questions as a numbered list:\n${intent.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`;
+      return 'Thank them. Say that to look into it, the maintainers need a little more information, and ask the questions from the "questions" block below as a numbered list.';
     case 'question':
       return 'Thank them for the question. Say a maintainer will reply with an answer. Do not try to answer it yourself.';
     case 'feature':
@@ -56,9 +60,16 @@ function intentInstructions(intent: ReplyIntent): string {
 
 export function replyUserPrompt(reportText: string, language: string, intent: ReplyIntent): string {
   const report = untrusted('report', reportText);
+  // Follow-up questions come from a model that read the report, so they stay in a block too.
+  const questions =
+    intent.kind === 'need_info'
+      ? `\nThe questions to ask:\n${
+          untrusted('questions', intent.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')).text
+        }\n`
+      : '';
   return `Write the reply in language "${language}".
 What the reply should say: ${intentInstructions(intent)}
-
+${questions}
 The original report, for context only:
 ${report.text}
 

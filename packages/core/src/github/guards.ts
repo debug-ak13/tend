@@ -6,8 +6,10 @@
 // - Only the one configured repository.
 // - Never write to the default branch; new branches must start with "tend/".
 // - Pull requests are always drafts.
-// - Never touch CI configuration (.github/), so a proposed change cannot run code with the
-//   repository's secrets.
+// - Never touch CI configuration (.github/), so a proposed change cannot rewrite the
+//   workflows themselves. This does not stop CI from running the changed code: existing
+//   workflows still run the branch's own scripts and tests. The real protection is that a
+//   maintainer reads the diff before approving, and that the PR is a draft.
 // There is no merge, close or delete operation to guard: the interface does not have one.
 
 import type { CreatedItem, FileChange, GitHubClient } from './types';

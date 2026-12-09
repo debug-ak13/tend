@@ -18,10 +18,17 @@ export interface PassSummary {
   executed: number;
 }
 
-export async function runWorkerOnce(runtime: WorkerRuntime): Promise<PassSummary> {
+export async function runWorkerOnce(
+  runtime: WorkerRuntime,
+  log: (line: string) => void = () => {},
+): Promise<PassSummary> {
   // Approved actions first: a maintainer is waiting for them.
-  const executed = await runApprovedActions(runtime.db, runtime);
-  const triaged = await processPendingReports(runtime.db, runtime);
+  const executed = await runApprovedActions(runtime.db, runtime, (id, message) =>
+    log(`action ${id} failed: ${message}`),
+  );
+  const triaged = await processPendingReports(runtime.db, runtime, (id, message) =>
+    log(`triage of report ${id} failed: ${message}`),
+  );
   return { triaged, executed };
 }
 
@@ -34,7 +41,7 @@ export function startWorker(runtime: WorkerRuntime, log: (line: string) => void)
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tick = async () => {
     try {
-      const summary = await runWorkerOnce(runtime);
+      const summary = await runWorkerOnce(runtime, log);
       if (summary.triaged || summary.executed) {
         log(`triaged ${summary.triaged} report(s), ran ${summary.executed} action(s)`);
       }

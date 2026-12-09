@@ -82,3 +82,71 @@ deliberate human decision.
 The local git identity is set to a placeholder e-mail (`change-me@example.invalid`) so no
 work e-mail ends up in the history. Before pushing, set your own e-mail and rewrite the
 author on the existing commits (see the final message in docs/STATUS.md).
+
+## D15. Fixes are proposed as exact find-and-replace edits, not as a raw diff
+
+The brief asks for "a minimal unified diff". Small models often produce diffs with wrong line
+numbers that do not apply. Tend asks for edits ("replace this exact text with that"), applies
+them in memory, generates the unified diff itself, and checks the diff applies cleanly. The
+maintainer still reviews a normal diff. An edit whose text is missing or appears more than
+once is refused, and no PR is proposed.
+
+## D16. Tend never writes to `.github/`
+
+A pull request that changes CI workflows can run code with the repository's secrets. Tend
+refuses to write there, and also refuses `.git/`, absolute paths and `..`.
+
+## D17. The web app only talks to the database
+
+The web app never calls the model or GitHub. It writes reports and decisions; the worker does
+the rest. A slow model can never block the web page, and only one process holds the token.
+
+## D18. Replies are "sent" by storing them
+
+E-mail is not in the MVP. Approving a reply marks it as sent and shows it in the dashboard,
+with a note that the maintainer must copy it to the reporter. The UI says so before approval.
+
+## D19. Public read-only dashboard
+
+`TEND_PUBLIC_DASHBOARD=true` lets visitors read the dashboard (for a public demo). Visitors
+never see reporter names or contact details and cannot approve anything; every server action
+checks the maintainer session itself. Report texts are visible, so only use this with demo
+data.
+
+## D20. System fonts, no external assets
+
+The UI uses the system font stack and no web fonts or CDNs, so a self-hosted Tend makes no
+calls to other servers from the browser either.
+
+## D21. Visual design is provisional
+
+The interface is a deliberately plain "working document" style: dark text on white, one deep
+green for approve and brick red for reject, status always written out in words. It was built
+without a design-direction review; the project owner may want to choose a direction before
+the public demo.
+
+## D22. Docker image uses `npm ci --ignore-scripts`
+
+`better-sqlite3` ships prebuilt binaries for Linux, macOS and Windows. Skipping install
+scripts avoids a source build that would need Python and a C++ compiler in the image.
+
+## D23. Rate limits do not trust forwarding headers by default
+
+`X-Forwarded-For` is written by the client unless a proxy overwrites it, so trusting it lets
+anyone pick a fresh "IP" per login attempt. Tend reads it only with `TEND_TRUST_PROXY=true`,
+and then takes the right-most entry (the one your proxy added). Every request also counts
+against a server-wide ceiling (30 sign-in attempts or 60 reports per window). The cost: an
+attacker can temporarily block sign-in for everyone. For a one-maintainer tool we judged
+that better than an unlimited password-guessing rate.
+
+## D24. Rejecting a report cancels approved actions that have not started
+
+A maintainer who rejects a whole report expects nothing more to happen for it. Approved
+actions the worker has not picked up yet are therefore rejected too. Actions already running
+or finished are left as they are and stay visible in the audit log.
+
+## D25. The session cookie's Secure flag follows the page's scheme
+
+The cookie is marked Secure when the browser's `Origin` header is `https://...`. A fixed
+"Secure in production" rule made sign-in fail silently when the Docker image was opened over
+plain HTTP on a private network. Over HTTPS the cookie is always Secure.

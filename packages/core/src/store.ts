@@ -139,7 +139,7 @@ export function createReport(db: Db, input: NewReport): StoredReport {
       characters: input.text.length,
       hasContact: Boolean(input.reporterContact),
     });
-  })();
+  }).immediate();
   return getReport(db, id)!;
 }
 
@@ -176,7 +176,7 @@ export function reportsAwaitingTriage(db: Db, limit = 5): StoredReport[] {
 export function recordTriageFailure(db: Db, reportId: string, error: string): void {
   db.transaction(() => {
     db.prepare(
-      'UPDATE reports SET triage_attempts = triage_attempts + 1, last_error = ? WHERE id = ?',
+      "UPDATE reports SET triage_attempts = triage_attempts + 1, last_error = ? WHERE id = ? AND status = 'new'",
     ).run(error.slice(0, 2000), reportId);
     const report = getReport(db, reportId);
     appendAudit(db, 'tend', 'triage.failed', reportId, {
@@ -184,7 +184,7 @@ export function recordTriageFailure(db: Db, reportId: string, error: string): vo
       attempt: report?.triageAttempts,
       willRetry: (report?.triageAttempts ?? 0) < MAX_TRIAGE_ATTEMPTS,
     });
-  })();
+  }).immediate();
 }
 
 /** Put a report back in the triage queue, e.g. after fixing the model settings. */
@@ -197,7 +197,7 @@ export function retryTriage(db: Db, reportId: string, by: string): void {
       .run(reportId);
     if (result.changes === 0) throw new Error('Only reports that are still new can be retried.');
     appendAudit(db, 'maintainer', 'triage.retry_requested', reportId, { by });
-  })();
+  }).immediate();
 }
 
 // ---------------------------------------------------------------------------
@@ -249,6 +249,20 @@ export function saveTriageResult(
   const ids: string[] = [];
   db.transaction(() => {
     const { triage } = input;
+    // Only a report still waiting for triage may be updated. A maintainer can reject it
+    // while the model is thinking; that decision must win over the late result.
+    const updated = db
+      .prepare(
+        `UPDATE reports SET detected_language = ?, status = ?, last_error = NULL
+         WHERE id = ? AND status = 'new'`,
+      )
+      .run(input.detectedLanguage, input.status, triage.reportId);
+    if (updated.changes === 0) {
+      appendAudit(db, 'tend', 'triage.discarded', triage.reportId, {
+        reason: 'The report was no longer waiting for triage when the result arrived.',
+      });
+      return;
+    }
     db.prepare(
       `INSERT INTO triages (report_id, category, confidence, summary, duplicate_of_issue,
                             missing_info_questions, created_at)
@@ -262,9 +276,6 @@ export function saveTriageResult(
       json(triage.missingInfoQuestions),
       now(),
     );
-    db.prepare(
-      'UPDATE reports SET detected_language = ?, status = ?, last_error = NULL WHERE id = ?',
-    ).run(input.detectedLanguage, input.status, triage.reportId);
     appendAudit(db, 'tend', 'report.triaged', triage.reportId, {
       category: triage.category,
       confidence: triage.confidence,
@@ -287,7 +298,7 @@ export function saveTriageResult(
       });
       ids.push(id);
     }
-  })();
+  }).immediate();
   return ids.map((id) => getAction(db, id)!);
 }
 
@@ -382,7 +393,7 @@ export function editAction(db: Db, id: string, changes: Record<string, unknown>,
     const edited = parsePayload(action.kind, base);
     db.prepare('UPDATE proposed_actions SET edited_payload = ? WHERE id = ?').run(json(edited), id);
     appendAudit(db, 'maintainer', 'action.edited', id, { by, fields: changed });
-  })();
+  }).immediate();
   return getAction(db, id)!;
 }
 
@@ -395,7 +406,7 @@ export function approveAction(db: Db, id: string, by: string): StoredAction {
       `UPDATE proposed_actions SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ?`,
     ).run(by, now(), id);
     appendAudit(db, 'maintainer', 'action.approved', id, { by, kind: action.kind });
-  })();
+  }).immediate();
   return getAction(db, id)!;
 }
 
@@ -411,7 +422,7 @@ export function rejectAction(db: Db, id: string, by: string, reason?: string): S
       reason: reason?.slice(0, 500) ?? null,
     });
     updateReportStatusFromActions(db, action.reportId);
-  })();
+  }).immediate();
   return getAction(db, id)!;
 }
 
@@ -421,21 +432,23 @@ export function rejectAction(db: Db, id: string, by: string, reason?: string): S
  * Returns undefined when there is nothing to run.
  */
 export function claimApprovedAction(db: Db): StoredAction | undefined {
-  return db.transaction(() => {
-    const row = db
-      .prepare(
-        `SELECT * FROM proposed_actions WHERE status = 'approved' AND execution_started_at IS NULL
+  return db
+    .transaction(() => {
+      const row = db
+        .prepare(
+          `SELECT * FROM proposed_actions WHERE status = 'approved' AND execution_started_at IS NULL
          ORDER BY (kind = 'open_draft_pr') ASC, decided_at ASC LIMIT 1`,
-      )
-      .get() as ActionRow | undefined;
-    if (!row) return undefined;
-    db.prepare('UPDATE proposed_actions SET execution_started_at = ? WHERE id = ?').run(
-      now(),
-      row.id,
-    );
-    appendAudit(db, 'tend', 'action.execution_started', row.id, { kind: row.kind });
-    return getAction(db, row.id);
-  })();
+        )
+        .get() as ActionRow | undefined;
+      if (!row) return undefined;
+      db.prepare('UPDATE proposed_actions SET execution_started_at = ? WHERE id = ?').run(
+        now(),
+        row.id,
+      );
+      appendAudit(db, 'tend', 'action.execution_started', row.id, { kind: row.kind });
+      return getAction(db, row.id);
+    })
+    .immediate();
 }
 
 /**
@@ -467,7 +480,7 @@ export function markActionExecuted(db: Db, id: string, result: Record<string, un
     ).run(json(result), id);
     appendAudit(db, 'tend', 'action.executed', id, { kind: action.kind, ...result });
     updateReportStatusFromActions(db, action.reportId);
-  })();
+  }).immediate();
   return getAction(db, id)!;
 }
 
@@ -484,7 +497,7 @@ export function markActionFailed(db: Db, id: string, error: string) {
       error: error.slice(0, 500),
     });
     updateReportStatusFromActions(db, action.reportId);
-  })();
+  }).immediate();
   return getAction(db, id)!;
 }
 
@@ -510,7 +523,15 @@ export function rejectReport(db: Db, reportId: string, by: string): void {
   db.transaction(() => {
     const report = getReport(db, reportId);
     if (!report) throw new Error('Report not found.');
-    for (const action of listActions(db, { reportId, status: 'pending' })) {
+    // Cancel everything that has not started yet, including actions approved earlier but
+    // not yet picked up by the worker. Actions already running or finished are left alone.
+    const waiting = db
+      .prepare(
+        `SELECT id, kind FROM proposed_actions
+         WHERE report_id = ? AND (status = 'pending' OR (status = 'approved' AND execution_started_at IS NULL))`,
+      )
+      .all(reportId) as { id: string; kind: ActionKind }[];
+    for (const action of waiting) {
       db.prepare(
         `UPDATE proposed_actions SET status = 'rejected', decided_by = ?, decided_at = ? WHERE id = ?`,
       ).run(by, now(), action.id);
@@ -526,5 +547,5 @@ export function rejectReport(db: Db, reportId: string, by: string): void {
       from: report.status,
       to: 'rejected',
     });
-  })();
+  }).immediate();
 }
