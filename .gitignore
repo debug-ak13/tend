@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite-*
+.next/
+next-env.d.ts
+dist/
+coverage/
+*.tsbuildinfo
+.remember/
+.playwright-mcp/

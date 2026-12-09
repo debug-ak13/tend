@@ -1,0 +1,34 @@
+{
+  "name": "tend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tend: a self-hosted AI maintenance agent for small public-interest software projects. Every external action needs human approval.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:web": "npm run dev -w @tend/web",
+    "dev:worker": "npm run dev -w @tend/worker",
+    "seed": "tsx scripts/demo-seed.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.0"
+  }
+}

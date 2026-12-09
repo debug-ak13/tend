@@ -1,0 +1,11 @@
+node_modules
+.next
+data
+LICENSE
+package-lock.json
+.remember
+demo-app/data
+CLAUDE.md
+START_HERE.md
+KICKOFF_PROMPT.md
+docs/MVP_PROMPTS.md
