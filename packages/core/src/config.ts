@@ -10,7 +10,8 @@ let envLoaded = false;
 
 /** Walk up from the current folder to the folder holding the Tend root package.json. */
 export function findRepoRoot(start: string = process.cwd()): string {
-  let dir = path.resolve(start);
+  // The comments stop Next.js from bundling the whole repository while tracing files.
+  let dir = path.resolve(/*turbopackIgnore: true*/ start);
   for (;;) {
     const pkg = path.join(dir, 'package.json');
     if (fs.existsSync(pkg)) {
@@ -22,7 +23,7 @@ export function findRepoRoot(start: string = process.cwd()): string {
       }
     }
     const parent = path.dirname(dir);
-    if (parent === dir) return path.resolve(start);
+    if (parent === dir) return path.resolve(/*turbopackIgnore: true*/ start);
     dir = parent;
   }
 }

@@ -11,7 +11,7 @@ console.log(
 );
 
 if (process.argv.includes('--once')) {
-  const summary = await runWorkerOnce(runtime);
+  const summary = await runWorkerOnce(runtime, (line) => console.log(`[tend-worker] ${line}`));
   console.log('[tend-worker] one pass done:', summary);
   process.exit(0);
 }

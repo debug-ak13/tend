@@ -103,8 +103,9 @@ describe('runApprovedActions', () => {
     });
     expect(getAction(db, reply.id)).toMatchObject({
       status: 'executed',
-      result: { delivery: 'stored', to: 'maria@example.org' },
+      result: { delivery: 'stored' },
     });
+    expect(JSON.stringify(listAuditEvents(db))).not.toContain('maria@example.org');
     expect(getReport(db, report.id)!.status).toBe('done');
     expect(listAuditEvents(db).filter((e) => e.event === 'action.executed')).toHaveLength(3);
   });

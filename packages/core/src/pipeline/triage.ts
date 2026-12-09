@@ -63,13 +63,13 @@ export function formatIssueBody(draft: IssueDraftOutput, triage: TriageOutput): 
   ];
   if (draft.additionalContext) parts.push(`## Additional context\n\n${draft.additionalContext}`);
   parts.push(
-    `---\n_Drafted by Tend from a user report (original language: \`${triage.language}\`) and approved by a maintainer._`,
+    `---\n_Drafted by Tend from a user report (original language: ${triage.language}) and approved by a maintainer._`,
   );
   return parts.join('\n\n');
 }
 
 function featureIssueBody(triage: TriageOutput): string {
-  return `## Request\n\n${triage.summary}\n\n---\n_Drafted by Tend from a user report (original language: \`${triage.language}\`) and approved by a maintainer._`;
+  return `## Request\n\n${triage.summary}\n\n---\n_Drafted by Tend from a user report (original language: ${triage.language}) and approved by a maintainer._`;
 }
 
 /**
@@ -195,7 +195,12 @@ export async function triageReport(report: Report, deps: PipelineDeps): Promise<
 }
 
 /** Triage one stored report and save the result. Failures are recorded, not thrown. */
-export async function processReport(db: Db, report: Report, deps: PipelineDeps): Promise<boolean> {
+export async function processReport(
+  db: Db,
+  report: Report,
+  deps: PipelineDeps,
+  onError?: (reportId: string, message: string) => void,
+): Promise<boolean> {
   try {
     const result = await triageReport(report, deps);
     saveTriageResult(db, {
@@ -208,15 +213,20 @@ export async function processReport(db: Db, report: Report, deps: PipelineDeps):
     return true;
   } catch (err) {
     recordTriageFailure(db, report.id, (err as Error).message);
+    onError?.(report.id, (err as Error).message);
     return false;
   }
 }
 
 /** Triage every report that is waiting. Returns how many were processed successfully. */
-export async function processPendingReports(db: Db, deps: PipelineDeps): Promise<number> {
+export async function processPendingReports(
+  db: Db,
+  deps: PipelineDeps,
+  onError?: (reportId: string, message: string) => void,
+): Promise<number> {
   let ok = 0;
   for (const report of reportsAwaitingTriage(db)) {
-    if (await processReport(db, report, deps)) ok++;
+    if (await processReport(db, report, deps, onError)) ok++;
   }
   return ok;
 }
