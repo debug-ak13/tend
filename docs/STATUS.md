@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-09, after work packages A, B and C.
+Last updated: 2026-12-09, after work packages A, B and C and a code review of all three.
 
 Everything below marked "tested" was checked by automated tests (`npm test`) or by hand on
 the build machine, as stated. **No real language model and no real GitHub repository have
@@ -42,6 +42,9 @@ machine, and the brief says not to call GitHub before a token is added.
 - Executor: runs only approved actions; issues before PRs so the PR says "Refs #n"; re-applies
   the edits before committing and refuses if the diff changed. Replies are stored as "sent".
   Tested, including an end-to-end test in local mode against the real `demo-app` folder.
+  After creating the branch it checks again that the files did not change on the default
+  branch in between, and commits keep each file's CRLF line endings and executable bit
+  (tested against the fake GitHub API).
 - `LocalGitHubClient` (`TEND_GITHUB_MODE=local`, the default): no GitHub calls; files from
   `demo-app/`, issues and PRs stored in the database and shown under "Local GitHub".
 - `demo-app/`: events board with 3 planted bugs and 3 failing tests (checked with `npm test`
@@ -68,6 +71,20 @@ machine, and the brief says not to call GitHub before a token is added.
   question, prompt injection).
 - README, `docs/DEMO_SCRIPT.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`.
 
+### Fixed after code review
+
+A separate reviewer agent read the whole codebase; each fix below has a test.
+
+- A late triage result can no longer revive a report the maintainer already rejected.
+- Rejecting a report also cancels approved actions that have not started yet.
+- Model answers whose JSON contains code fences (for example a README edit) parse correctly.
+- The model's own summary and follow-up questions go into untrusted blocks in later prompts.
+- Database transactions take the write lock up front, so the web app and worker do not fail
+  with "database is locked" mid-transaction.
+- Rate limits no longer trust a client-supplied `X-Forwarded-For` (see D23).
+- The session cookie is Secure whenever the page is served over HTTPS, so sign-in also works
+  over plain HTTP on a private network (not tested in a browser over HTTPS).
+
 ## Not tested yet
 
 - Triage and fix quality with a real model (Ollama or Anthropic). Prompts are untested
@@ -83,6 +100,10 @@ machine, and the brief says not to call GitHub before a token is added.
   information stay "Waiting for reporter".
 - One maintainer password, no user accounts. Rate limits are in memory (reset on restart). Per-client limits need `TEND_TRUST_PROXY=true` behind a proxy you control; without it, limits are shared by the whole server, so someone flooding the login form can lock the maintainer out for 15 minutes.
 - Drafted fixes are not run against the target project's tests.
+- If the default branch changes while Tend is preparing a pull request, nothing is committed
+  and the action fails, but the new empty `tend/...` branch stays (Tend never deletes).
+- Blocking `.github/` stops a fix from changing CI workflows, not from changing code that
+  existing CI runs. Reading the diff before approving is the real safeguard.
 - Duplicate check looks at up to 100 open issues; closed issues are not checked.
 - One worker per database. If it stops in the middle of an action, that action is marked
   failed (never run twice) and must be checked by hand.

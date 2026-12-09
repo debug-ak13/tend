@@ -90,10 +90,14 @@ export async function login(_previous: string | null, data: FormData): Promise<s
     return 'That password is not right.';
   }
   const jar = await cookies();
+  // Mark the cookie Secure whenever the page was loaded over HTTPS (the browser's Origin
+  // header says so, also behind a TLS proxy). On plain HTTP a Secure cookie would be dropped
+  // by the browser and sign-in would silently fail.
+  const origin = (await headers()).get('origin') ?? '';
   jar.set(SESSION_COOKIE, createSessionToken(sessionSecret()), {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: origin.startsWith('https://'),
     path: '/',
     maxAge: SESSION_HOURS * 3600,
   });

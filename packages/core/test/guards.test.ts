@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { GuardedGitHubClient } from '../src/github/guards';
-import { checkRequest, OctokitGitHubClient } from '../src/github/octokit';
+import { checkRequest, OctokitGitHubClient, restoreLineEndings } from '../src/github/octokit';
 import { GitHubGuardError } from '../src/github/types';
 import { FakeGitHub } from './helpers';
 
@@ -168,6 +168,12 @@ describe('OctokitGitHubClient', () => {
       [`GET ${p}/git/ref/heads/tend/fix-1`]: () => ({ object: { sha: 'base-sha' } }),
       [`POST ${p}/git/refs`]: () => ({}),
       [`GET ${p}/git/commits/base-sha`]: () => ({ tree: { sha: 'tree-sha' } }),
+      [`GET ${p}/git/trees/tree-sha`]: () => ({
+        tree: [
+          { path: 'src/a.js', mode: '100755', type: 'blob' },
+          { path: 'vendor/lib', mode: '160000', type: 'commit' },
+        ],
+      }),
       [`POST ${p}/git/trees`]: () => ({ sha: 'new-tree' }),
       [`POST ${p}/git/commits`]: () => ({ sha: 'new-commit' }),
       [`PATCH ${p}/git/refs/heads/tend/fix-1`]: () => ({}),
@@ -196,7 +202,7 @@ describe('OctokitGitHubClient', () => {
     await c.commitFiles({
       branch: 'tend/fix-1',
       message: 'Fix sorting',
-      files: [{ path: 'src/a.js', content: 'fixed' }],
+      files: [{ path: 'src/a.js', content: 'fixed\n' }],
     });
     const pr = await c.openDraftPullRequest({
       title: 'Fix',
@@ -214,8 +220,25 @@ describe('OctokitGitHubClient', () => {
       `POST ${p}/pulls`,
     ]);
     expect(writes[0]!.body).toMatchObject({ ref: 'refs/heads/tend/fix-1', sha: 'base-sha' });
+    // The file keeps its executable bit and CRLF line endings, so only the approved lines change.
+    expect(writes[1]!.body).toMatchObject({
+      base_tree: 'tree-sha',
+      tree: [{ path: 'src/a.js', mode: '100755', type: 'blob', content: 'fixed\r\n' }],
+    });
     expect(writes[3]!.body).toMatchObject({ sha: 'new-commit', force: false });
     expect(writes[4]!.body).toMatchObject({ draft: true, head: 'tend/fix-1', base: 'main' });
+  });
+
+  it('refuses to overwrite something that is not a regular file', async () => {
+    const { fetchImpl } = api();
+    const c = client(fetchImpl as typeof fetch);
+    await expect(
+      c.commitFiles({
+        branch: 'tend/fix-1',
+        message: 'x',
+        files: [{ path: 'vendor/lib', content: 'x' }],
+      }),
+    ).rejects.toThrow(/not a regular file/);
   });
 
   it('blocks a merge request before it reaches the network', async () => {
@@ -243,5 +266,20 @@ describe('OctokitGitHubClient', () => {
       octokit.request('GET /repos/{owner}/{repo}/issues', { owner: 'someone', repo: 'else' }),
     ).rejects.toThrow(/another repository/);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('restoreLineEndings', () => {
+  it('keeps LF files and new files as they are', () => {
+    expect(restoreLineEndings(null, 'a\nb\n')).toBe('a\nb\n');
+    expect(restoreLineEndings('x\ny\n', 'a\nb\n')).toBe('a\nb\n');
+  });
+
+  it('puts CRLF back for CRLF files', () => {
+    expect(restoreLineEndings('x\r\ny\r\n', 'a\nb\n')).toBe('a\r\nb\r\n');
+  });
+
+  it('refuses files that mix both styles', () => {
+    expect(() => restoreLineEndings('x\r\ny\n', 'a\n')).toThrow(/mixes CRLF and LF/);
   });
 });

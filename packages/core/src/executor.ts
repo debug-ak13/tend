@@ -66,6 +66,18 @@ export async function performAction(
       const body = issueNumber ? `${p.body}\n\nRefs #${issueNumber}` : p.body;
 
       await deps.github.createBranch(p.branchName, base);
+      // The default branch may have moved between reading and branching. Commits replace
+      // whole files, so check the new branch still holds exactly what the edits were applied
+      // to; otherwise someone else's change would be silently undone. The empty branch stays
+      // behind in that case, because Tend never deletes anything.
+      for (const [path, content] of originals) {
+        if ((await deps.github.readFile(path, p.branchName)) !== content) {
+          throw new Error(
+            `"${path}" changed on ${base} while the pull request was being prepared. ` +
+              `Nothing was committed; branch ${p.branchName} can be deleted.`,
+          );
+        }
+      }
       await deps.github.commitFiles({
         branch: p.branchName,
         message: p.title,

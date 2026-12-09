@@ -123,13 +123,15 @@ existing issues with `node demo-app/scripts/create-seed-issues.mjs` (see
   create a branch, commit, and open a draft pull request. That is all. On top of that:
   - It only talks to `TEND_TARGET_REPO`.
   - It only writes to branches named `tend/...`, never the default branch.
-  - It never touches `.github/` (so a proposed change cannot alter CI that runs with
-    repository secrets).
+  - It never touches `.github/`, so a proposed change cannot rewrite the CI workflows. Existing
+    CI still runs the branch's own code and tests, so reading the diff before approving is what
+    actually protects your repository secrets.
   - Pull requests are always drafts.
   - A request hook blocks merge, delete, and edit/close calls, plus any write call that is not
     on a short allow list, before the request is sent.
 - **The approved diff is the committed diff.** Right before committing, Tend re-applies the
-  edits to the current code and refuses if the result differs from what was reviewed.
+  edits to the current code and refuses if the result differs from what was reviewed. It checks
+  again after creating the branch, and keeps each file's line endings and executable bit.
 - **Reports are untrusted input.** They are placed in prompts inside tags with a random name,
   the model is told the content is data and not instructions, and every model answer is
   validated with a schema (zod). Unknown fields are dropped. A test checks that a report saying
@@ -147,6 +149,9 @@ This is an MVP, built to show the idea working end to end. See
 are not e-mailed (the maintainer copies them); there is one maintainer password, not user
 accounts; drafted fixes are not run against the project's tests; and quality depends on the
 model you use.
+
+If you expose Tend beyond your own machine, put it behind HTTPS (a reverse proxy such as Caddy
+or nginx) and set `TEND_TRUST_PROXY=true` so rate limits apply per client.
 
 ## Roadmap
 

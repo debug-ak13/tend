@@ -123,6 +123,23 @@ describe('runApprovedActions', () => {
     expect(listAuditEvents(db, { refIds: [pr.id] })[0]!.event).toBe('action.failed');
   });
 
+  it('commits nothing if the default branch moves while the branch is being created', async () => {
+    const { db, fake, github, pr } = setup();
+    const createBranch = fake.createBranch.bind(fake);
+    fake.createBranch = async (name, from) => {
+      // Someone pushes to main between Tend reading the file and creating its branch.
+      fake.branches.get('main')!.set('src/events.js', source + '// new line from a colleague\n');
+      return createBranch(name, from);
+    };
+    approveAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    const action = getAction(db, pr.id)!;
+    expect(action.status).toBe('failed');
+    expect(action.error).toContain('changed on main');
+    expect(fake.commits).toHaveLength(0);
+    expect(fake.pulls).toHaveLength(0);
+  });
+
   it('records GitHub errors as failed actions', async () => {
     const { db, fake, github, issue } = setup();
     fake.createIssue = async () => {

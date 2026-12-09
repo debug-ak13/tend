@@ -85,6 +85,19 @@ export function checkRequest(
   }
 }
 
+/**
+ * Tend reads files with LF line endings and builds its diffs from that. Before writing a
+ * file back, put CRLF endings back if the original used them, so the commit changes only
+ * the lines in the approved diff. Files that mix both styles are refused. Exported for tests.
+ */
+export function restoreLineEndings(original: string | null, content: string): string {
+  if (original === null || !original.includes('\r\n')) return content;
+  if (/(^|[^\r])\n/.test(original)) {
+    throw new GitHubGuardError('Refusing to edit a file that mixes CRLF and LF line endings.');
+  }
+  return content.replace(/\n/g, '\r\n');
+}
+
 export class OctokitGitHubClient implements GitHubClient {
   private readonly owner: string;
   private readonly name: string;
@@ -189,15 +202,32 @@ export class OctokitGitHubClient implements GitHubClient {
       ...this.base,
       commit_sha: head.object.sha,
     });
+    // Look up each file's current mode and bytes, so the commit keeps executable bits and
+    // CRLF line endings. Otherwise the pull request would rewrite more than the approved diff.
+    const { data: parentTree } = await this.octokit.rest.git.getTree({
+      ...this.base,
+      tree_sha: parent.tree.sha,
+      recursive: 'true',
+    });
+    const modes = new Map(parentTree.tree.map((entry) => [entry.path, entry.mode]));
+    const entries = [];
+    for (const file of input.files) {
+      const mode = modes.get(file.path) ?? '100644';
+      if (mode !== '100644' && mode !== '100755') {
+        throw new GitHubGuardError(`Refusing to change "${file.path}": it is not a regular file.`);
+      }
+      const original = modes.has(file.path) ? await this.readRaw(file.path, head.object.sha) : null;
+      entries.push({
+        path: file.path,
+        mode: mode as '100644' | '100755',
+        type: 'blob' as const,
+        content: restoreLineEndings(original, file.content),
+      });
+    }
     const { data: tree } = await this.octokit.rest.git.createTree({
       ...this.base,
       base_tree: parent.tree.sha,
-      tree: input.files.map((file) => ({
-        path: file.path,
-        mode: '100644' as const,
-        type: 'blob' as const,
-        content: file.content,
-      })),
+      tree: entries,
     });
     const { data: commit } = await this.octokit.rest.git.createCommit({
       ...this.base,
@@ -206,6 +236,12 @@ export class OctokitGitHubClient implements GitHubClient {
       parents: [head.object.sha],
     });
     await this.octokit.rest.git.updateRef({ ...this.base, ref, sha: commit.sha, force: false });
+  }
+
+  private async readRaw(path: string, ref: string): Promise<string | null> {
+    const { data } = await this.octokit.rest.repos.getContent({ ...this.base, path, ref });
+    if (Array.isArray(data) || data.type !== 'file' || !('content' in data)) return null;
+    return Buffer.from(data.content, 'base64').toString('utf8');
   }
 
   async openDraftPullRequest(input: {

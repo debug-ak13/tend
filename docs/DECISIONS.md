@@ -138,3 +138,15 @@ and then takes the right-most entry (the one your proxy added). Every request al
 against a server-wide ceiling (30 sign-in attempts or 60 reports per window). The cost: an
 attacker can temporarily block sign-in for everyone. For a one-maintainer tool we judged
 that better than an unlimited password-guessing rate.
+
+## D24. Rejecting a report cancels approved actions that have not started
+
+A maintainer who rejects a whole report expects nothing more to happen for it. Approved
+actions the worker has not picked up yet are therefore rejected too. Actions already running
+or finished are left as they are and stay visible in the audit log.
+
+## D25. The session cookie's Secure flag follows the page's scheme
+
+The cookie is marked Secure when the browser's `Origin` header is `https://...`. A fixed
+"Secure in production" rule made sign-in fail silently when the Docker image was opened over
+plain HTTP on a private network. Over HTTPS the cookie is always Secure.
