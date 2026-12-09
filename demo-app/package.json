@@ -1,0 +1,16 @@
+{
+  "name": "tend-demo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny neighbourhood events board, used to demonstrate Tend. It contains three deliberate bugs.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/",
+    "create-seed-issues": "node scripts/create-seed-issues.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
