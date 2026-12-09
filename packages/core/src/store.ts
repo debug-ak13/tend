@@ -416,6 +416,7 @@ export function rejectAction(db: Db, id: string, by: string, reason?: string): S
 }
 
 /**
+ * Issues are created before pull requests, so a draft PR can link the issue of the same report.
  * Take the oldest approved action that has not started yet and mark it as started.
  * Returns undefined when there is nothing to run.
  */
@@ -424,7 +425,7 @@ export function claimApprovedAction(db: Db): StoredAction | undefined {
     const row = db
       .prepare(
         `SELECT * FROM proposed_actions WHERE status = 'approved' AND execution_started_at IS NULL
-         ORDER BY decided_at ASC LIMIT 1`,
+         ORDER BY (kind = 'open_draft_pr') ASC, decided_at ASC LIMIT 1`,
       )
       .get() as ActionRow | undefined;
     if (!row) return undefined;

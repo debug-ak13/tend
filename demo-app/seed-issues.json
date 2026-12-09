@@ -1,0 +1,22 @@
+[
+  {
+    "title": "Search does not find events when I type without accents",
+    "body": "Searching for \"αγορα\" shows nothing, but there is a \"Λαϊκή Αγορά\" event. Most people type Greek without accents on their phones. Searching in capital letters also finds nothing.",
+    "labels": ["bug"]
+  },
+  {
+    "title": "Add a button to save an event to my calendar",
+    "body": "It would help to have an \"Add to calendar\" link (an .ics file) next to each event.",
+    "labels": ["enhancement"]
+  },
+  {
+    "title": "Show the address on a map",
+    "body": "Some places are hard to find. A small map link next to the place name would help.",
+    "labels": ["enhancement"]
+  },
+  {
+    "title": "Footer text is too light to read on some phones",
+    "body": "On my phone in bright light I cannot read the footer.",
+    "labels": ["accessibility"]
+  }
+]

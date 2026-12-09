@@ -2,6 +2,7 @@
 //
 // The work loop, kept in core so it can be tested. The worker package only starts it.
 
+import { runApprovedActions } from './executor';
 import { processPendingReports } from './pipeline/triage';
 import type { PipelineDeps } from './pipeline/triage';
 import { failInterruptedActions } from './store';
@@ -18,8 +19,10 @@ export interface PassSummary {
 }
 
 export async function runWorkerOnce(runtime: WorkerRuntime): Promise<PassSummary> {
+  // Approved actions first: a maintainer is waiting for them.
+  const executed = await runApprovedActions(runtime.db, runtime);
   const triaged = await processPendingReports(runtime.db, runtime);
-  return { triaged, executed: 0 };
+  return { triaged, executed };
 }
 
 /** Start polling. Returns a function that stops the loop. */
