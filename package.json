@@ -16,10 +16,11 @@
     "test": "npm run test --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p eval",
     "dev:web": "npm run dev -w @tend/web",
     "dev:worker": "npm run dev -w @tend/worker",
-    "seed": "tsx scripts/demo-seed.ts"
+    "seed": "tsx scripts/demo-seed.ts",
+    "eval": "tsx --env-file-if-exists=.env eval/run.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

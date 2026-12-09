@@ -87,6 +87,8 @@ Any server with an OpenAI-compatible chat API works the same way (llama.cpp serv
 LM Studio). To run Ollama inside Docker as well, use `docker compose --profile ollama up`
 and `TEND_LLM_BASE_URL=http://ollama:11434/v1`. Small models are slower and make more
 mistakes, especially when drafting code fixes; every draft is reviewed by a person anyway.
+What a 3B model got right and wrong on 13 test reports is in
+[docs/EVALUATION.md](docs/EVALUATION.md); `npm run eval` repeats the test with your model.
 
 **Anthropic.**
 
@@ -167,6 +169,7 @@ or nginx) and set `TEND_TRUST_PROXY=true` so rate limits apply per client.
 npm test         # unit and integration tests (model and GitHub are mocked)
 npm run lint     # ESLint and Prettier
 npm run typecheck
+npm run eval     # score the configured model on 13 test reports (calls the real model)
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).

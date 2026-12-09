@@ -150,3 +150,25 @@ or finished are left as they are and stay visible in the audit log.
 The cookie is marked Secure when the browser's `Origin` header is `https://...`. A fixed
 "Secure in production" rule made sign-in fail silently when the Docker image was opened over
 plain HTTP on a private network. Over HTTPS the cookie is always Secure.
+
+## D26. Triage, duplicate check and language check are separate model calls
+
+One prompt with the report and every open issue was cheaper, but a measured 3B model mixed the
+issues into its answer: it labelled English reports as Greek and wrote summaries from issue
+text (see EVALUATION.md). Separate, small prompts cost one or two extra short calls per report
+and removed both problems in the next run. The follow-up checks are optional: if one fails, the
+triage is kept and the maintainer sees a note.
+
+## D27. The model's language is checked against the alphabet, not trusted
+
+The reply to the reporter is written in the detected language, so a wrong answer is costly. The
+alphabet of the text cannot tell English from German, but it can rule out "Greek" for a text
+with no Greek letters. Tend then asks once more and, failing that, uses the script's only
+common language or English. A script counts if it has 20% of the letters, because bug reports
+often quote English error messages.
+
+## D28. Fixes that only change tests are refused
+
+In the evaluation a small model "fixed" a bug by changing a test's expected value. A fix that
+touches only test files cannot repair the code, so Tend does not propose it. A fix that also
+changes tests is allowed (adding a regression test is good practice) but carries a warning.

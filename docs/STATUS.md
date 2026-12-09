@@ -1,11 +1,13 @@
 # Status
 
-Last updated: 2026-12-09, after work packages A, B and C and a code review of all three.
+Last updated: 2026-12-09, after work packages A, B and C, a code review of all three, and a
+first evaluation with a real local model.
 
 Everything below marked "tested" was checked by automated tests (`npm test`) or by hand on
-the build machine, as stated. **No real language model and no real GitHub repository have
-been used yet**: there was no Ollama install, no API key and no GitHub token on the build
-machine, and the brief says not to call GitHub before a token is added.
+the build machine, as stated. **No real GitHub repository has been used yet**: there is no
+GitHub token on the build machine, and the brief says not to call GitHub before one is added.
+One real language model has been measured: `qwen2.5:3b-instruct` through Ollama on a CPU (see
+[EVALUATION.md](EVALUATION.md)).
 
 ## What works
 
@@ -16,11 +18,15 @@ machine, and the brief says not to call GitHub before a token is added.
   transaction. Tested.
 - LLM providers: `OpenAICompatibleProvider` (Ollama, llama.cpp, vLLM, ...) and
   `AnthropicProvider`, chosen by `TEND_LLM_*`. JSON extraction, zod validation, one retry on
-  invalid output. Tested against fake HTTP responses only.
-- Triage pipeline: language, category, summary, duplicate check against open issues (the
-  suggested number must be a real open issue), missing-information questions, English issue
-  draft, reply in the reporter's language. Produces proposed actions only. Tested with a
-  scripted model.
+  invalid output. The OpenAI-compatible provider streams answers, so slow local models are not
+  cut off after 5 minutes. Unit-tested against fake HTTP responses; the OpenAI-compatible
+  provider was also used against a real Ollama server (13 reports, see EVALUATION.md). The
+  Anthropic provider has not been called for real.
+- Triage pipeline: language (checked against the alphabet of the text), category, summary,
+  a separate duplicate check against open issues (the suggested number must be a real open
+  issue), missing-information questions, English issue draft, reply in the reporter's
+  language. Produces proposed actions only. Tested with a scripted model, and measured with a
+  real 3B model (below).
 - Prompt injection: untrusted text goes into prompts inside randomly named tags; fake tags are
   removed; unknown fields in model output are dropped. Tests show an injection report produces
   no extra actions and nothing reaches GitHub.
@@ -85,10 +91,18 @@ A separate reviewer agent read the whole codebase; each fix below has a test.
 - The session cookie is Secure whenever the page is served over HTTPS, so sign-in also works
   over plain HTTP on a private network (not tested in a browser over HTTPS).
 
+### Measured with a real local model
+
+`qwen2.5:3b-instruct` on a CPU, 13 hand-labelled reports in 7 languages (`npm run eval`). After
+the changes this evaluation led to: category right in 12 of 12 finished reports, language in 11
+of 12, spam and the injection classified as spam. Not usable with this model: duplicate
+detection (0 of 4 found), follow-up questions for a vague report, Greek replies (poor
+wording), and code fixes (none right in the last two runs; some looked plausible). A report
+took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](EVALUATION.md).
+
 ## Not tested yet
 
-- Triage and fix quality with a real model (Ollama or Anthropic). Prompts are untested
-  against real models; small local models may need prompt tuning.
+- A 7B or larger local model, and the Anthropic provider.
 - The real GitHub API (token not available yet).
 - `docker compose up` on a clean Linux server, and the optional `ollama` service.
 - Screen readers and keyboard-only use. Labels were checked in the accessibility tree only.
