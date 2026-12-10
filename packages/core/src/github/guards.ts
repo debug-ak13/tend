@@ -29,7 +29,7 @@ export function assertWritablePath(filePath: string): void {
   const normalised = filePath.replace(/\\/g, '/');
   if (
     normalised.startsWith('/') ||
-    normalised.split('/').some((part) => part === '..' || part === '') ||
+    normalised.split('/').some((part) => part === '..' || part === '.' || part === '') ||
     /^\.github(\/|$)/i.test(normalised) ||
     /^\.git(\/|$)/i.test(normalised)
   ) {

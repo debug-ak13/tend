@@ -22,6 +22,12 @@ ENV NODE_ENV=production \
     TEND_DATA_DIR=/data \
     TEND_LOCAL_REPO_DIR=/app/demo-app \
     PORT=3000
+
+# Run as the image's unprivileged "node" user. The data folder belongs to it, so a new Docker
+# volume mounted there does too. A volume created by an older image belongs to root; see
+# docs/OPERATIONS.md for the one-line fix.
+RUN mkdir -p /data && chown node:node /data
+USER node
 VOLUME ["/data"]
 EXPOSE 3000
 CMD ["npm", "run", "start", "-w", "@tend/web"]

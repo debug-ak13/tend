@@ -32,7 +32,15 @@ describe('GuardedGitHubClient', () => {
   it('refuses to write CI configuration or paths outside the repository', async () => {
     const client = guarded();
     await client.createBranch('tend/fix-1', 'main');
-    for (const path of ['.github/workflows/ci.yml', '../x.js', '/etc/passwd', '.git/config']) {
+    for (const path of [
+      '.github/workflows/ci.yml',
+      './.github/workflows/ci.yml',
+      'src/./x.js',
+      '../x.js',
+      '/etc/passwd',
+      '.git/config',
+      '.GITHUB/workflows/ci.yml',
+    ]) {
       await expect(
         client.commitFiles({ branch: 'tend/fix-1', message: 'x', files: [{ path, content: '' }] }),
       ).rejects.toThrow(GitHubGuardError);

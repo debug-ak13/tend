@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { submitReport } from '@/app/actions';
 import { MAX_TEXT } from '@/lib/report-form';
 
@@ -9,11 +9,23 @@ export function ReportForm() {
   const [state, action, pending] = useActionState(submitReport, null);
   const errors = state?.errors ?? {};
   const values = state?.values;
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // After a failed submit the page re-renders and keyboard focus is lost. Move it to the first
+  // field with an error (or the form-wide message), so keyboard and screen-reader users land on
+  // what needs fixing.
+  useEffect(() => {
+    if (!state || state.ok) return;
+    const first = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"], [role="alert"]',
+    );
+    first?.focus();
+  }, [state]);
 
   return (
-    <form action={action} noValidate>
+    <form ref={formRef} action={action} noValidate>
       {errors.form && (
-        <div className="notice stop" role="alert">
+        <div className="notice stop" role="alert" tabIndex={-1}>
           <p>{errors.form}</p>
         </div>
       )}
