@@ -1,7 +1,8 @@
 # Status
 
-Last updated: 2026-12-09, after work packages A, B and C, a code review of all three, and a
-first evaluation with a real local model.
+Last updated: 2026-12-10, after the release-candidate work recorded in
+[execution/](execution/ROADMAP.md). Before that: work packages A, B and C, a code review of all
+three, and a first evaluation with a real local model (2026-12-09).
 
 Everything below marked "tested" was checked by automated tests (`npm test`) or by hand on
 the build machine, as stated. **No real GitHub repository has been used yet**: there is no
@@ -91,6 +92,31 @@ A separate reviewer agent read the whole codebase; each fix below has a test.
 - The session cookie is Secure whenever the page is served over HTTPS, so sign-in also works
   over plain HTTP on a private network (not tested in a browser over HTTPS).
 
+### Release-candidate work (2026-12-10)
+
+Each item has a test or a recorded check; details in
+[execution/TEST_EVIDENCE.md](execution/TEST_EVIDENCE.md).
+
+- `npm ci` works without a C++ compiler: a project `.npmrc` skips install scripts, so
+  `better-sqlite3` uses its shipped binaries (D29). Before, installing without Docker failed on
+  Windows without Visual Studio.
+- `.env` is read the same way with and without Docker: a comment after a value is dropped
+  (D30). Before, the README's own example broke the model URL outside Docker.
+- Migrations take the write lock before checking what already ran, so the web app and worker
+  starting together on a new database cannot fail. A test reproduces the old failure.
+- `npm run backup` (online, checked copy) and `npm run restore` (keeps the current database
+  aside), described in [OPERATIONS.md](OPERATIONS.md). Tested, and run by hand.
+- `GET /health` for the container health check.
+- Containers run as the unprivileged `node` user.
+- Tests prove the approval queue's server actions refuse a caller without a valid session
+  (none, forged, foreign or expired cookie) and change nothing; a source check makes sure
+  every new server action starts with the session check.
+- The write guard also refuses paths with `.` segments (such as `./.github/...`).
+- After a failed submit of the report form, keyboard focus moves to the first field with an
+  error instead of being lost.
+- A CI workflow runs lint, typecheck, tests and the build on every push to `main` and every
+  pull request.
+
 ### Measured with a real local model
 
 `qwen2.5:3b-instruct` on a CPU, 13 hand-labelled reports in 7 languages (`npm run eval`). After
@@ -102,10 +128,16 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
 
 ## Not tested yet
 
-- A 7B or larger local model, and the Anthropic provider.
+- An evaluation of a 7B or larger local model, and the Anthropic provider. One Greek report was
+  run end to end with `qwen2.5:7b-instruct` (CPU, through Docker): category and language were
+  right, but the model asked needless follow-up questions instead of letting Tend draft an issue,
+  so nothing was drafted. One observation, see
+  [execution/TEST_EVIDENCE.md](execution/TEST_EVIDENCE.md).
 - The real GitHub API (token not available yet).
-- `docker compose up` on a clean Linux server, and the optional `ollama` service.
-- Screen readers and keyboard-only use. Labels were checked in the accessibility tree only.
+- `docker compose up` on a clean Linux server, and the optional `ollama` service. (Docker was
+  run on Windows with Docker Desktop; CI runs the tests on Linux, without Docker.)
+- Screen readers. Labels were checked in the accessibility tree, and keyboard use of the report
+  form was checked in a browser.
 
 ## Known limits
 

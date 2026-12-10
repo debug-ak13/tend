@@ -56,10 +56,13 @@ prompt-injection attempt):
 docker compose exec web npm run seed
 ```
 
+Health check, backups, restore and upgrades are described in
+[docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ### Without Docker
 
 ```sh
-npm install
+npm ci                    # no C++ compiler needed: see .npmrc
 cp .env.example .env      # and edit it
 npm run seed              # optional example reports
 npm run dev:worker        # terminal 1
@@ -79,11 +82,14 @@ ollama pull qwen2.5:7b-instruct
 ```
 
 The 7B model is the suggested default but has not been evaluated yet; the measured results
-below are for a 3B model.
+below are for a 3B model. One Greek report run with the 7B model got the category and language
+right but asked needless follow-up questions instead of drafting an issue
+([docs/execution/TEST_EVIDENCE.md](docs/execution/TEST_EVIDENCE.md)).
 
 ```ini
 TEND_LLM_PROVIDER=openai-compatible
-TEND_LLM_BASE_URL=http://localhost:11434/v1   # from Docker: http://host.docker.internal:11434/v1
+# With docker compose, use http://host.docker.internal:11434/v1 to reach Ollama on the host.
+TEND_LLM_BASE_URL=http://localhost:11434/v1
 TEND_LLM_MODEL=qwen2.5:7b-instruct
 ```
 
@@ -161,7 +167,7 @@ Measured with `qwen2.5:3b-instruct` on a CPU, on 13 labelled test reports in 7 l
   and the language (11 of 12).
 - **Not usable with this model:** duplicate detection, follow-up questions, Greek replies and
   code fixes.
-- **Not yet tried:** larger models and the Anthropic provider.
+- **Not yet evaluated:** larger models (one 7B run, above) and the Anthropic provider.
 
 ## Limits
 
@@ -189,8 +195,10 @@ npm test         # unit and integration tests (model and GitHub are mocked)
 npm run lint     # ESLint and Prettier
 npm run typecheck
 npm run eval     # score the configured model on 13 test reports (calls the real model)
+npm run backup   # copy the database (see docs/OPERATIONS.md)
 ```
 
+CI runs lint, typecheck, tests and the build on every push to `main` and every pull request.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## How this was built
