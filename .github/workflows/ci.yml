@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# One job: lint, typecheck, tests and the production build, on the lowest supported Node
+# version. Runs on every push to main (main takes direct pushes, so this is the only check of
+# what lands there) and on every pull request. The language model and GitHub are mocked in
+# the tests; nothing here calls an outside service. See docs/execution/DECISIONS.md (E4).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build -w @tend/web
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
