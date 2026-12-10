@@ -172,3 +172,21 @@ often quote English error messages.
 In the evaluation a small model "fixed" a bug by changing a test's expected value. A fix that
 touches only test files cannot repair the code, so Tend does not propose it. A fix that also
 changes tests is allowed (adding a regression test is good practice) but carries a warning.
+
+## D29. Install scripts are skipped everywhere, not only in Docker
+
+D22 skipped install scripts in the Docker image. Outside Docker, `npm install` still ran
+`node-gyp rebuild` for `better-sqlite3` and failed on machines without a C++ toolchain (seen on
+Windows without Visual Studio). A project `.npmrc` with `ignore-scripts=true` makes every install
+use the shipped binaries. The cost: on a platform `better-sqlite3` has no binary for, run
+`npm rebuild better-sqlite3 --ignore-scripts=false` with a compiler installed. Skipping
+third-party install scripts also narrows what a compromised dependency could run at install time.
+
+## D30. Tend reads `.env` the way Docker Compose does
+
+Without Docker, Tend loads `.env` itself. It used to keep everything after `=`, so a comment
+after a value (as in the README's own example) became part of the value, while Docker Compose
+dropped it. The loader now follows Compose for the cases that matter: quoted values are taken
+as written, and in an unquoted value ` #` starts a comment. One difference remains: Compose
+replaces `$NAME` in unquoted and double-quoted values and Tend does not, so `.env.example` asks
+for single quotes around values containing `$`, which both read literally.

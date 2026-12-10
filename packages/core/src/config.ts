@@ -28,18 +28,34 @@ export function findRepoRoot(start: string = process.cwd()): string {
   }
 }
 
+/**
+ * Parse the text of a `.env` file the way Docker Compose reads it for the cases Tend's
+ * documents use, so the same file behaves the same with and without Docker:
+ * - `KEY=value`, with an optional `export ` in front;
+ * - a value in single or double quotes is taken as written, quotes removed;
+ * - in an unquoted value, ` #` starts a comment (a `#` with no space before it, as in a
+ *   URL fragment, is kept);
+ * - blank lines and lines starting with `#` are skipped.
+ */
+export function parseEnvFile(text: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match) continue;
+    const raw = match[2]!.trim();
+    const quoted = /^(['"])(.*?)\1(\s+#.*)?$/.exec(raw);
+    result[match[1]!] = quoted ? quoted[2]! : raw.replace(/\s+#.*$/, '');
+  }
+  return result;
+}
+
 /** Load `<repo root>/.env` into process.env once. Existing variables are not overwritten. */
 export function loadEnvFile(): void {
   if (envLoaded) return;
   envLoaded = true;
   const file = path.join(findRepoRoot(), '.env');
   if (!fs.existsSync(file)) return;
-  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const match = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
-    if (!match) continue;
-    const key = match[1]!;
-    let value = match[2]!;
-    if (/^(['"]).*\1$/.test(value)) value = value.slice(1, -1);
+  for (const [key, value] of Object.entries(parseEnvFile(fs.readFileSync(file, 'utf8')))) {
     if (process.env[key] === undefined) process.env[key] = value;
   }
 }
