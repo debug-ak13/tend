@@ -2,7 +2,7 @@
 
 Tend is an open-source, self-hosted AI maintenance assistant for small public-interest
 software projects: civic tech, nonprofit tools, small open-source libraries. People who use
-the software can report a problem in plain words, in any language, without a GitHub account.
+the software can report a problem in plain words, in their own language, without a GitHub account.
 Tend sorts the report, checks whether it is already known, and drafts what a maintainer would
 otherwise write by hand: a clear English GitHub issue, a proposed code fix as a draft pull
 request, and a reply to the reporter in their own language.
@@ -20,7 +20,8 @@ the output of a model run._
 
 ## What it does
 
-1. Someone fills in the form at `/report`, in any language.
+1. Someone fills in the form at `/report`, in their own language. How well other languages are
+   handled depends on the model (see [Project status](#project-status)).
 2. Tend's worker triages it with a language model: language, category (bug, question,
    feature request, spam), a summary, a duplicate check against the open issues, and follow-up
    questions if information is missing.
@@ -76,6 +77,9 @@ then:
 ```sh
 ollama pull qwen2.5:7b-instruct
 ```
+
+The 7B model is the suggested default but has not been evaluated yet; the measured results
+below are for a 3B model.
 
 ```ini
 TEND_LLM_PROVIDER=openai-compatible
@@ -144,6 +148,21 @@ existing issues with `node demo-app/scripts/create-seed-issues.mjs` (see
 - **No telemetry.** The only outside calls are to the language model you configure and, in
   `github` mode, to GitHub.
 
+## Project status
+
+A working prototype, not a product. It was built on 9 December 2026. It has not been used by any
+real project, reporter or maintainer, and it has not been run against the real GitHub API: the
+demo uses local mode. The automated tests mock the model and GitHub.
+
+Measured with `qwen2.5:3b-instruct` on a CPU, on 13 labelled test reports in 7 languages
+([docs/STATUS.md](docs/STATUS.md)):
+
+- **Mostly right, after tuning on these same cases:** the category (12 of 12 finished reports)
+  and the language (11 of 12).
+- **Not usable with this model:** duplicate detection, follow-up questions, Greek replies and
+  code fixes.
+- **Not yet tried:** larger models and the Anthropic provider.
+
 ## Limits
 
 This is an MVP, built to show the idea working end to end. See
@@ -173,6 +192,22 @@ npm run eval     # score the configured model on 13 test reports (calls the real
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## How this was built
+
+Tend was built largely by an AI coding assistant: Anthropic's Claude, through Claude Code.
+
+- **The maintainer** set the brief and the rules in [CLAUDE.md](CLAUDE.md) and
+  [KICKOFF_PROMPT.md](KICKOFF_PROMPT.md): human approval for every external action, no vendor
+  lock-in, and reports treated as untrusted input. The maintainer ran the sessions.
+- **The assistant** worked largely autonomously within those rules, as `KICKOFF_PROMPT.md` asked.
+  It wrote most of the code, tests and documents, ran the tests, and recorded its own design
+  choices in [docs/DECISIONS.md](docs/DECISIONS.md). Every commit made with it carries a
+  `Co-Authored-By` line.
+- **The evaluation cases** in `eval/` were written during the same work, by the same assistant, so
+  they are not an independent test.
+- **Private files.** The work-package prompts that `KICKOFF_PROMPT.md` refers to
+  (`docs/MVP_PROMPTS.md`) are private planning notes and are not included.
 
 ## License
 
