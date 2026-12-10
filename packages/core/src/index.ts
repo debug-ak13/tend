@@ -6,7 +6,14 @@ export * from './types';
 export * from './schemas';
 export * from './config';
 export * from './store';
-export { openDatabase, migrate, databasePath, type Db } from './db/database';
+export {
+  openDatabase,
+  migrate,
+  databasePath,
+  backupDatabase,
+  restoreDatabase,
+  type Db,
+} from './db/database';
 export * from './llm/providers';
 export { completeJson, extractJson } from './llm/json';
 export * from './github/types';

@@ -42,3 +42,7 @@ maintainer ──► apps/web /dashboard ─────┤ edit / approve / rej
 
 SQLite via `better-sqlite3`, WAL mode so the web app and the worker can share the file.
 Migrations live in `packages/core/src/db/migrations.ts` and run on startup.
+Each migration takes the write lock before checking whether it already ran, so the web app and
+the worker can both start on a new database at once. `backupDatabase` and `restoreDatabase`
+(`packages/core/src/db/database.ts`) back `npm run backup` and `npm run restore`; see
+[OPERATIONS.md](OPERATIONS.md). `GET /health` in the web app checks that the database can be read.
