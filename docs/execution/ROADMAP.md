@@ -29,8 +29,8 @@ continuous integration, and keeping the documents honest.
 
 Out of scope (see [DECISIONS.md](DECISIONS.md)): new product features from the README roadmap
 (e-mail, several maintainers, other forges), a public deployment, calls to paid model APIs,
-calls to the real GitHub API, redesigning the web interface, and anything to do with the
-separate Every Language Read project.
+calls to the real GitHub API, redesigning the web interface, and dependencies on other
+projects.
 
 ## Verified starting point (audit, 2026-12-10)
 
@@ -83,5 +83,5 @@ check, review the diff, update these documents, commit, push once checks pass.
   Linux run with Node 22, the lowest supported version.
 - **Real-model check is one observation.** P5 shows the pipeline runs with a real model; it
   does not measure quality.
-- **Shared folders.** The private working copy `C:\self\tend` is never touched; all work is in
-  the public clone.
+- **Private material.** The maintainer's private working copy is never touched; all work is in
+  a clean clone of the public repository.
