@@ -53,22 +53,36 @@ left the machine was found. No credential was revoked or rotated.
 **Credential audit (2026-12-11, 16:25–16:35 +02:00).** Only metadata was read: token names,
 counts and "last used". No token or key value was displayed or copied.
 
-| Account or place                                | How it was read                                               | Result                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `debug-ak13/tend`: who can write                | `gh api repos/debug-ak13/tend/collaborators`, `keys`, `hooks` | one collaborator, `debug-ak13`; 0 deploy keys; 0 webhooks                                                                                                                                                                                                                                                                                                                                           |
-| `gh` CLI logins                                 | `gh auth status` (token hidden)                               | `debug-ak13` (active) and `akaisis-adv`, both in the Windows keyring, not in any `.env`                                                                                                                                                                                                                                                                                                             |
-| GitHub `akaisis-adv`: personal access tokens    | the owner's signed-in Chrome, Settings → Developer settings   | 0 fine-grained, 0 classic. Authorized OAuth apps: GitHub CLI, Visual Studio Code (used recently), Context7, Git Credential Manager, Sourcetree (never used)                                                                                                                                                                                                                                         |
-| GitHub `debug-ak13`: personal access tokens     | the owner's Chrome, signed in as `debug-ak13` (16:50)         | 0 classic. 2 fine-grained, `webkit-token` and `marketplace`, **both expired**, so they no longer work. The security log shows no other token created                                                                                                                                                                                                                                                |
-| GitHub `debug-ak13`: other access               | same session: Applications, SSH keys, security log            | OAuth apps: GitHub CLI (last week), Git Credential Manager, Sourcetree, Neon Console, Supabase. One SSH key, "DESKTOP-BSE7A7J - Personal" (read/write, last used within 2 months; not this machine). GitHub Apps with access to `debug-ak13/tend`: **lovable.dev, Supabase, Vercel**, added to every new repository automatically. Token and OAuth events in the log all come from Athens addresses |
-| Anthropic, "Alexandros Kaisis's Individual Org" | the owner's signed-in Chrome, platform.claude.com → API keys  | **0 API keys**, evaluation (free) plan, no billing set up. Nothing to revoke                                                                                                                                                                                                                                                                                                                        |
+| Account or place                                | How it was read                                               | Result                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debug-ak13/tend`: who can write                | `gh api repos/debug-ak13/tend/collaborators`, `keys`, `hooks` | one collaborator, `debug-ak13`; 0 deploy keys; 0 webhooks                                                                                                                                                                                                                                                                                                                                                 |
+| `gh` CLI logins                                 | `gh auth status` (token hidden)                               | `debug-ak13` (active) and `akaisis-adv`, both in the Windows keyring, not in any `.env`                                                                                                                                                                                                                                                                                                                   |
+| GitHub `akaisis-adv`: personal access tokens    | the owner's signed-in Chrome, Settings → Developer settings   | 0 fine-grained, 0 classic. Authorized OAuth apps: GitHub CLI, Visual Studio Code (used recently), Context7, Git Credential Manager, Sourcetree (never used)                                                                                                                                                                                                                                               |
+| GitHub `debug-ak13`: personal access tokens     | the owner's Chrome, signed in as `debug-ak13` (16:50)         | 0 classic. 2 fine-grained, `webkit-token` and `marketplace`, **both expired**, so they no longer work. The security log shows no other token created                                                                                                                                                                                                                                                      |
+| GitHub `debug-ak13`: other access               | same session: Applications, SSH keys, security log            | OAuth apps: GitHub CLI (last week), Git Credential Manager, Sourcetree, Neon Console, Supabase. One SSH key, "DESKTOP-BSE7A7J - Personal" (read/write, last used within 2 months; not this machine). GitHub Apps lovable.dev, Supabase and Vercel had access to every repository, `debug-ak13/tend` included; limited on 11 Dec (below). Token and OAuth events in the log all come from Athens addresses |
+| Anthropic, "Alexandros Kaisis's Individual Org" | the owner's signed-in Chrome, platform.claude.com → API keys  | **0 API keys**, evaluation (free) plan, no billing set up. Nothing to revoke                                                                                                                                                                                                                                                                                                                              |
 
 No unknown or live leaked credential was found: nothing that the lost `.env` could have held
-still works. Two items are for the owner to confirm or tidy, and nothing was revoked:
+still works. Nothing was revoked.
 
-- The three GitHub Apps (lovable.dev, Supabase, Vercel) are installed on all of `debug-ak13`'s
-  repositories, so they can reach `debug-ak13/tend` with whatever permissions they were given
-  (reading those needs the account password). Tend does not use them. Limiting each to the
-  repositories it needs would match Tend's "one repository" rule.
+**GitHub Apps, limited on 11 Dec 2026 with the owner's approval.** All three had "All
+repositories", so they reached `debug-ak13/tend` and were added to every new repository. Tend uses
+none of them. Each was set to "Only select repositories", keeping the repositories where it was
+seen working (bot commits, check runs or deployments on the account's 23 repositories):
+
+| App         | Permissions (unchanged)                                                                                                       | Before           | After                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------- |
+| lovable.dev | read metadata; read/write administration, code, workflows                                                                     | all repositories | purple-potion-website, purple-liquid-lounge, cocktail-catering-craft |
+| Supabase    | read code, metadata; read/write actions, checks, pull requests, workflows                                                     | all repositories | bizmentor-ai                                                         |
+| Vercel      | read metadata; read/write administration, checks, code, commit statuses, deployments, issues, pull requests, repository hooks | all repositories | cocktail-catering-craft                                              |
+
+Read back from GitHub after saving: each installation lists only those repositories, and
+`debug-ak13/tend` → Settings → GitHub Apps shows none installed. Vercel's pending request for more
+permissions was left unanswered. If one of these services later needs another repository, it has
+to be added on the app's page.
+
+Still for the owner:
+
 - The SSH key "DESKTOP-BSE7A7J - Personal" is from another computer; the owner should confirm it
   is theirs. The two expired tokens can be deleted for tidiness; they cannot be used.
 
@@ -128,27 +142,27 @@ None of this says how fast it runs or how good its answers are on a production s
 
 ## 7. Readiness classification
 
-| Area                             | Status         | Evidence                                                          | Remaining action                                       |
-| -------------------------------- | -------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                       | none                                                   |
-| Automated tests, lint, types     | PASS           | §3                                                                | none                                                   |
-| Production build                 | PASS           | §3                                                                | none                                                   |
-| CI on `main`                     | PASS           | §3                                                                | none                                                   |
-| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                              | none                                                   |
-| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                                  | none                                                   |
-| Secrets in Git                   | PASS           | gitleaks, full history                                            | none                                                   |
-| Lost `.env` credentials          | PASS           | §2: no live token or key on either GitHub account or at Anthropic | owner reviews the three GitHub Apps' repository access |
-| GitHub security settings         | PASS           | §4                                                                | optional: Dependabot security updates                  |
-| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                        | owner decides on a new tag                             |
-| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                          | a fine-grained one-repository token test               |
-| Anthropic provider               | BLOCKED        | excluded by instruction; no key                                   | owner supplies a key, runs `npm run validate:llm`      |
-| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                               | run `scripts/eval-gpu.sh` on an NVIDIA machine         |
-| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed       | `ollama` profile on a real Linux server                |
-| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right     | none                                                   |
-| Human screen-reader test         | NOT TESTED     | §8b: what Narrator receives is right; nobody has listened         | a person listens (§8)                                  |
-| Rollback procedure               | FAIL (docs)    | §5                                                                | write the steps (documentation only)                   |
-| Monitoring and alerting          | N/A            | left to the host by design                                        | the operator adds an uptime monitor on `/health`       |
-| Production deployment            | NOT TESTED     | not deployed, by instruction                                      | a controlled pilot                                     |
+| Area                             | Status         | Evidence                                                          | Remaining action                                  |
+| -------------------------------- | -------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
+| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                       | none                                              |
+| Automated tests, lint, types     | PASS           | §3                                                                | none                                              |
+| Production build                 | PASS           | §3                                                                | none                                              |
+| CI on `main`                     | PASS           | §3                                                                | none                                              |
+| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                              | none                                              |
+| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                                  | none                                              |
+| Secrets in Git                   | PASS           | gitleaks, full history                                            | none                                              |
+| Lost `.env` credentials          | PASS           | §2: no live token or key on either GitHub account or at Anthropic | none; the three GitHub Apps no longer reach Tend  |
+| GitHub security settings         | PASS           | §4                                                                | optional: Dependabot security updates             |
+| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                        | owner decides on a new tag                        |
+| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                          | a fine-grained one-repository token test          |
+| Anthropic provider               | BLOCKED        | excluded by instruction; no key                                   | owner supplies a key, runs `npm run validate:llm` |
+| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                               | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
+| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed       | `ollama` profile on a real Linux server           |
+| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right     | none                                              |
+| Human screen-reader test         | NOT TESTED     | §8b: what Narrator receives is right; nobody has listened         | a person listens (§8)                             |
+| Rollback procedure               | FAIL (docs)    | §5                                                                | write the steps (documentation only)              |
+| Monitoring and alerting          | N/A            | left to the host by design                                        | the operator adds an uptime monitor on `/health`  |
+| Production deployment            | NOT TESTED     | not deployed, by instruction                                      | a controlled pilot                                |
 
 **Answers:**
 
@@ -249,6 +263,22 @@ fix:
 | Headings, table, landmarks, form fields | Chromium accessibility tree over CDP (the tree Edge passes to UI Automation), three pages                               | dashboard: `main`, H1, table "Reports, newest first" with 5 column headers; Greek link `lang=el`, English links `en`. Greek report: H1–H3 in order; text boxes "Message" and "Questions…" `lang=el`. Search report: H1–H4; no table role on the code change (`role="presentation"` works) |
 | Automated audit after the fix           | Lighthouse (desktop), in a separate browser context                                                                     | Accessibility, Best Practices and SEO **100** on the dashboard, the Greek report and the search report; 0 failed audits                                                                                                                                                                   |
 
+**The ten checklist steps, by machine (17:05).** On the Greek report, signed in, with every
+"Edit before approving" panel open, each focusable control was focused by script:
+
+| Step | What a machine can check             | Result                                                                                                                                                                                                                                                                       |
+| ---- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | page title, `main` landmark          | PASS: "Report · Tend"; one `main`                                                                                                                                                                                                                                            |
+| 2    | table headers                        | PASS: caption and 5 `th scope="col"` (dashboard)                                                                                                                                                                                                                             |
+| 3    | heading order                        | PASS: H1, H2 ×3, H3 per action                                                                                                                                                                                                                                               |
+| 4    | Greek report text                    | PASS: UI Automation `culture=el`; the Greek voice works on it                                                                                                                                                                                                                |
+| 5    | text box labels and language         | PASS: "Message", "Questions (one per line, for the record)", both `lang=el`                                                                                                                                                                                                  |
+| 6    | code change not a data table         | PASS: `role="presentation"`                                                                                                                                                                                                                                                  |
+| 7    | "Saved." announced                   | PARTLY: the message goes into a `role="status"` element that is on the page before saving, the pattern screen readers announce. Not exercised: saving would change the test data                                                                                             |
+| 8    | new status announced after approving | PARTLY, and the one real question for the listener: the Approve and Reject buttons are replaced by a new `role="status"` paragraph. A region added with its text already in it is not always read out, and the focused button disappears. Not exercised, for the same reason |
+| 9    | every control has a name and role    | PASS: 16 of 16 focusable controls named (links, buttons, the disclosure, both text boxes); Lighthouse's name and label audits pass                                                                                                                                           |
+| 10   | visible focus outline                | PASS: `3px solid` on all 16                                                                                                                                                                                                                                                  |
+
 **Why the `lang` matters, measured (16:50).** The same Greek strings were synthesized with the
 installed OneCore voices through the Windows speech API, to memory only (nothing was played):
 
@@ -275,5 +305,5 @@ tree instead.
 
 No security or functional defect remains. The one accessibility defect found (§8a) is fixed in
 `5f9cf20`. Stop development. Move to a controlled pilot once a person has listened with
-Narrator (§8). The owner may also limit three GitHub Apps' repository access (§2). Two documentation and release items are the
+Narrator (§8). Two documentation and release items are the
 owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.
