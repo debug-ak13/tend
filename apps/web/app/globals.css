@@ -650,3 +650,35 @@ code {
     font-size: 0.85rem;
   }
 }
+
+/* Small layout helpers. Inline style attributes are not used, so the Content-Security-Policy
+   can forbid them. */
+.tight-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.space-above {
+  margin-top: 1.5rem;
+}
+.space-above-small {
+  margin-top: 1rem;
+}
+.space-above-tiny {
+  margin-top: 0.5rem;
+}
+.hint.hint-below {
+  margin-top: 0.4rem;
+}
+.inline-form {
+  display: inline;
+}
+button.link-button {
+  padding: 0 0.4rem;
+  border: 0;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.pager {
+  margin-top: 1rem;
+}

@@ -102,7 +102,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                   <>
                     <dt>Missing</dt>
                     <dd>
-                      <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
+                      <ul className="tight-list">
                         {triage.missingInfoQuestions.map((q) => (
                           <li key={q}>{q}</li>
                         ))}
@@ -149,12 +149,12 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             )}
 
             {isMaintainer && report.status !== 'rejected' && report.status !== 'done' && (
-              <form action={rejectWholeReport} style={{ marginTop: '1.5rem' }}>
+              <form action={rejectWholeReport} className="space-above">
                 <input type="hidden" name="reportId" value={report.id} />
                 <button type="submit" className="stop">
                   Reject this report
                 </button>
-                <span className="hint" style={{ marginTop: '0.4rem' }}>
+                <span className="hint hint-below">
                   For spam or reports you will not act on. Cancels every action that has not run
                   yet, including approved ones still waiting.
                 </span>

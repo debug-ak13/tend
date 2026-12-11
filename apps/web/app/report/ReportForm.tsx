@@ -51,7 +51,7 @@ export function ReportForm() {
             {errors.text}
           </p>
         )}
-        <p className="hint" id="language-note" style={{ marginTop: '0.4rem' }}>
+        <p className="hint hint-below" id="language-note">
           You can write in any language. <span lang="el">Μπορείτε να γράψετε στη γλώσσα σας.</span>
         </p>
       </div>
@@ -107,7 +107,7 @@ export function ReportForm() {
           {pending ? 'Sending…' : 'Send report'}
         </button>
       </div>
-      <p className="muted small" style={{ marginTop: '1rem' }}>
+      <p className="muted small space-above-small">
         Your report is read by an AI assistant and by the project&apos;s maintainers. Please do not
         include passwords or other private information.
       </p>

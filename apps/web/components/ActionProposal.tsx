@@ -86,7 +86,7 @@ function Preview({ action }: { action: StoredAction }) {
           <div className="preview">
             <p className="preview-title">{p.title}</p>
             <MarkdownPreview text={p.body} />
-            <p className="meta" style={{ marginTop: '0.5rem' }}>
+            <p className="meta space-above-tiny">
               If Tend also creates the issue for this report, the pull request will say “Refs
               #issue”.
             </p>

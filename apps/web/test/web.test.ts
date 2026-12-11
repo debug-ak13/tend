@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseDiff } from '../components/DiffView';
 import { itemHref } from '../lib/links';
@@ -120,5 +122,34 @@ describe('dashboard helpers', () => {
     expect(itemHref('https://github.com/a/b/issues/5')).toBe('https://github.com/a/b/issues/5');
     expect(itemHref('javascript:alert(1)')).toBeUndefined();
     expect(itemHref(undefined)).toBeUndefined();
+  });
+});
+
+describe('content security policy', () => {
+  it('allows only nonce-carrying scripts and no inline styles in production', async () => {
+    const { contentSecurityPolicy } = await import('../proxy');
+    const policy = contentSecurityPolicy('abc123', false);
+    expect(policy).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
+    expect(policy).not.toContain('unsafe-eval');
+    expect(policy).not.toContain('unsafe-inline');
+    expect(policy).toContain("style-src-attr 'none'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).toContain("object-src 'none'");
+    expect(contentSecurityPolicy('abc123', true)).toContain("'unsafe-eval'");
+  });
+
+  it('is not undermined by inline style attributes in the markup', () => {
+    // style-src-attr 'none' would silently drop them, so none may be added.
+    const root = path.join(import.meta.dirname, '..');
+    const offenders: string[] = [];
+    for (const dir of ['app', 'components']) {
+      for (const file of fs.readdirSync(path.join(root, dir), { recursive: true }) as string[]) {
+        if (!/\.tsx$/.test(file)) continue;
+        if (/style=\{/.test(fs.readFileSync(path.join(root, dir, file), 'utf8'))) {
+          offenders.push(`${dir}/${file}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

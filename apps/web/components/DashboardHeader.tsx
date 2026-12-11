@@ -23,18 +23,9 @@ export function DashboardHeader({
       ]}
       right={
         role === 'maintainer' ? (
-          <form action={logout} style={{ display: 'inline' }}>
+          <form action={logout} className="inline-form">
             Signed in as maintainer ·{' '}
-            <button
-              type="submit"
-              className="secondary"
-              style={{
-                padding: '0 0.4rem',
-                border: 0,
-                fontWeight: 400,
-                textDecoration: 'underline',
-              }}
-            >
+            <button type="submit" className="secondary link-button">
               Sign out
             </button>
           </form>
