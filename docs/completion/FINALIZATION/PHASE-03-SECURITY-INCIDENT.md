@@ -79,3 +79,29 @@ covers `C:\self` was not checked.
 Tend in this checkout runs from environment variables; every check in this finalization set
 its own variables and passed (Phases 5–8). Nothing else on this machine was found to depend on
 `C:\self\tend-public\.env`.
+
+## Follow-up (2026-12-11, 14:50 +02:00)
+
+- **File History:** the service is stopped and this user has no File History configuration
+  (`%LOCALAPPDATA%\Microsoft\Windows\FileHistory\Configuration` does not exist). No backup of
+  the original file exists through it.
+- **The private checkout's `.env`** (`C:\self\tend\.env`, 2026-12-09), checked by key and value
+  length only: `TEND_GITHUB_TOKEN`, `TEND_LLM_API_KEY` and `TEND_LLM_FALLBACK_API_KEY` are
+  **empty**; `TEND_ADMIN_PASSWORD` (12 characters) and `TEND_SESSION_SECRET` (64) are set;
+  `TEND_GITHUB_MODE=local`. So the one other `.env` on this machine holds no third-party
+  credential. This does not prove the lost file held none.
+- **The only third-party credential known to exist** for this work is the owner's `gh` CLI login
+  (in the system keyring, never in a `.env`); it is unaffected.
+
+**Rotation checklist for the owner**, in priority order:
+
+1. **GitHub** (high, only if you ever put a token in `C:\self\tend-public\.env`): GitHub →
+   Settings → Developer settings → Personal access tokens. Revoke any token you cannot place,
+   especially one scoped to `debug-ak13/tend`.
+2. **Model providers** (high, same condition): revoke any Anthropic or other API key you cannot
+   place, in the provider's console.
+3. **Local secrets** (low): new `TEND_ADMIN_PASSWORD` and `TEND_SESSION_SECRET` for any
+   deployment that used that file. They never left this machine.
+
+Nothing was rotated here: no credential could be identified, and revoking unknown tokens blindly
+could break something else.
