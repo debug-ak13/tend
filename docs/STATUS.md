@@ -170,13 +170,16 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
 
 - The Anthropic provider against the real API. It is tested against its documented request
   and response formats only. `npm run validate:llm` with an Anthropic key is the check.
-- The real GitHub API (token not available yet). The client is tested against a fake API and a
-  local simulator; `npm run validate:github -- --write` on a test repository is the check.
+- Writing to the real GitHub API (no test repository or token for it yet). The client is tested
+  against a fake API and a local simulator, and the read-only `validate:github` steps passed
+  against api.github.com on 2026-12-11. `npm run validate:github -- --write` on a test
+  repository is the remaining check.
 - A 7B model on a GPU. The 7B model was evaluated on a CPU only (13 cases, 2026-12-11): category
   and language were right in 13 of 13 cases, but it found 1 of 4 duplicates and over-asks
   follow-up questions. `scripts/eval-gpu.sh` runs the evaluation on a GPU.
-- `docker compose up` on a clean Linux server, and the optional `ollama` service. Docker was run
-  on Windows with Docker Desktop. The Docker CI workflow will run it on Linux once it is pushed.
+- The optional `ollama` service on Linux. The web and worker containers passed the Docker CI
+  workflow on GitHub's `ubuntu-latest` on 2026-12-11 (run 48768363350), and ran on Windows with
+  Docker Desktop.
 - Screen readers. Lighthouse found no problems, labels were checked in the accessibility tree,
   and keyboard use of the report form was checked in a browser. The manual procedure is in
   [ACCESSIBILITY.md](ACCESSIBILITY.md).
