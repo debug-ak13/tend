@@ -97,5 +97,7 @@ describe('report page in the public read-only dashboard', () => {
     expect(html).toContain(NAME);
     expect(html).toContain(CONTACT);
     expect(html).toContain('Approve');
+    // The reply editor is in the reporter's language, so screen readers use the right voice.
+    expect(html).toMatch(/<textarea[^>]*name="text"[^>]*lang="el"[^>]*>Ευχαριστούμε!/);
   });
 });

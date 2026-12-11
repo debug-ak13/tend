@@ -48,3 +48,69 @@ CI and Docker on GitHub for this tree: required before the merge, recorded in
 **Accepted** for merging, subject to CI and Docker passing on the final head. The open external
 checks limit what can be claimed (Anthropic in real use, GPU speed and quality, screen-reader
 use); they do not block the merge.
+
+## Remaining local work (after the merge)
+
+Date: 2026-12-11, about 13:30–14:05 +02:00. Branch `completion/remaining-local`, cut from `main` at
+`43edc0a`; committed locally, not pushed. Scope: everything still open that needs no Anthropic
+key, no money, no new hardware and no person. No Anthropic endpoint was called.
+
+### What was done
+
+- **Accessibility, second automated pass:** every page and report state, signed out and signed
+  in. Two defects found and fixed, each with a regression test
+  ([PHASE-07](PHASE-07-ACCESSIBILITY.md)).
+- **GPU:** hardware re-checked; still no NVIDIA GPU; `scripts/eval-gpu.sh` again fails cleanly
+  with exit 2 ([PHASE-06](PHASE-06-GPU.md)).
+- **`ollama` compose profile, end to end** (BLOCKERS B4), on Docker Desktop with Linux containers
+  in WSL 2: `docker compose --profile ollama up -d --build` under a separate project name, with
+  an override that ignored `.env` and set local GitHub mode and a throwaway password; nothing
+  else running was touched.
+  - All three services started; `web` reported healthy.
+  - With `qwen2.5:0.5b` the model's answer failed schema validation
+    (`missingInfoQuestions.0: … expected string, received object`). Nothing was saved from it;
+    the report page showed the error, retried on its own ("attempt 2"), then marked
+    triage failed and offered "Retry triage".
+  - With `qwen2.5:7b-instruct` (pulled into the `ollama` container), "Retry triage" on the same
+    Greek report: triaged in 319 s on this CPU, `bug`, language `el`, no duplicate, three
+    proposed actions (issue, draft pull request touching `src/events.js`, reply). The summary
+    came back in Greek rather than English.
+  - Approving the issue: the worker ran it and local GitHub recorded issue #5 "Event list
+    displays events in wrong order".
+  - In the same container build, the fixed code change showed `role="presentation"` and the
+    Greek reply editor `lang="el"`.
+  - Afterwards `docker compose down -v --rmi local` removed that project's containers, volumes
+    (including the 5 GB of models) and images.
+
+### Gates on the changed tree
+
+| Command                                       | Result                                       |
+| --------------------------------------------- | -------------------------------------------- |
+| `npm run lint`                                | exit 0                                       |
+| `npm run typecheck`                           | exit 0                                       |
+| `npm test`                                    | core 157/157 (17 files), web 35/35 (5 files) |
+| `npm run build -w @tend/web`                  | exit 0                                       |
+| `prettier --check` on the changed files       | clean                                        |
+| `gitleaks dir` on every changed file          | no leaks                                     |
+| Code review of the `apps/web` diff (an agent) | no issues                                    |
+
+Not re-run, because nothing they cover changed: `npm audit` (no dependency change),
+`shellcheck` (no script change). CI has not run on this branch: it is not pushed.
+
+### What is still open
+
+| Class                                     | Item                                                                                                    | Why it is not done here                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Completed and verified                    | Accessibility pass and two fixes; GPU re-check; `ollama` profile end to end on Docker Desktop           | Evidence above                                                         |
+| Not applicable on this machine (hardware) | X3: `scripts/eval-gpu.sh` on an NVIDIA GPU                                                              | There is no NVIDIA GPU; none was bought, rented or emulated            |
+| Needs a person                            | X5: a screen-reader pass ([PHASE-07](PHASE-07-ACCESSIBILITY.md))                                        | Speech cannot be heard or captured by the tools used; nobody listened  |
+| Needs a person                            | Rotating any credential the lost `.env` held ([PHASE-03](PHASE-03-SECURITY-INCIDENT.md))                | Only the owner knows what it held                                      |
+| Needs a person                            | Deleting the archived `debug-ak13/tend-write-validation`; a fine-grained one-repository token test (X1) | Repository deletion and token creation are the owner's account actions |
+| Needs a person                            | The `ollama` profile on a Linux host, and a long-running server (B4)                                    | No Linux host is available here; Docker Desktop is not one             |
+| Excluded by instruction                   | X2: `validate:llm` against Anthropic                                                                    | No key may be requested, searched for, generated or used               |
+
+### Completion, excluding Anthropic
+
+Implementation 40 of 40 and automated verification 40 of 40, as above. External checks that
+were possible here are done (X1 GitHub, X4 Linux CI). Of the remaining external checks, X3 needs
+hardware this machine lacks and X5 needs a person; X2 is excluded.

@@ -228,7 +228,7 @@ page.
 | X5  | Screen reader      | The 15-minute procedure in [ACCESSIBILITY.md](../ACCESSIBILITY.md), with NVDA or VoiceOver                 |
 
 X1 and X4 are done. Not yet checked: a fine-grained one-repository token (X1), and the `ollama`
-profile on Linux (BLOCKERS B4).
+profile on a Linux host (BLOCKERS B4; it did run end to end on Docker Desktop, see §17).
 
 Causes and owners are in [execution/BLOCKERS.md](../execution/BLOCKERS.md).
 
@@ -340,4 +340,9 @@ Each phase has its own record in [FINALIZATION/](FINALIZATION/); the summary is 
 - GPU: no NVIDIA GPU; `scripts/eval-gpu.sh` fixed (shellcheck warning, clean failure without a
   GPU): [PHASE-06](FINALIZATION/PHASE-06-GPU.md).
 - Accessibility tree, errors, focus and keyboard checked; no screen reader heard:
-  [PHASE-07](FINALIZATION/PHASE-07-ACCESSIBILITY.md).
+  [PHASE-07](FINALIZATION/PHASE-07-ACCESSIBILITY.md). A second automated pass found and fixed two
+  defects (a code change exposed as a data table; reply editors without the reporter's
+  language).
+- Remaining work that needed no Anthropic key, money, hardware or person:
+  [FINAL-ACCEPTANCE](FINALIZATION/FINAL-ACCEPTANCE.md#remaining-local-work-after-the-merge), including the `ollama` profile run end to end
+  on Docker Desktop and the four-way classification of what is still open.
