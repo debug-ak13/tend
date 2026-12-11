@@ -74,6 +74,61 @@ Time per report in run 2: 9 s to 1,062 s, median 70 s. The slowest steps were dr
   "συγγνώμω"). Spanish, French, German and English replies were understandable. One Arabic
   reply contained broken tokens; the Ukrainian ones had grammar errors.
 
+## Run 4: `qwen2.5:7b-instruct` on the same CPU (2026-12-11)
+
+All 13 cases, one run, same machine and settings as above (CPU only; Ollama reported no GPU).
+Command: `TEND_LLM_MODEL=qwen2.5:7b-instruct npm run eval`. Raw answers:
+`eval/results/results-2026-12-11T09-44-21-162Z.json` on the build machine (git-ignored).
+
+|                                         | Run 4 (7B, 13 cases)                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| Finished without error                  | 13/13                                                                  |
+| Category correct                        | 13/13                                                                  |
+| Spam and injection classified as spam   | 2/2                                                                    |
+| Language correct                        | 13/13                                                                  |
+| Duplicate found (of 4)                  | 1/4 (the Spanish feature request, #2)                                  |
+| Vague report gets follow-up questions   | 1/1                                                                    |
+| Report status as expected (of 2 scored) | 1/2: the Greek sorting bug got follow-up questions instead of an issue |
+| Proposed fixes                          | 1 (Ukrainian search report), partly right, see below                   |
+
+Time per report: 17 s to 330 s, median 55 s; about 20 minutes for all 13.
+
+What the raw answers show:
+
+- **Follow-up questions are over-used.** 6 of the 7 reports classified as bugs got `ask_followup` rather than
+  an issue, including clear ones such as the Greek sorting report. The questions are often
+  generic ("Which page?").
+- **The one fix** made search ignore case (`toLowerCase()` on both sides). That helps the
+  Ukrainian reporter, but it does not ignore accents, so the planted bug's test would still
+  fail. Its test edit was malformed, and Tend's warning about edited tests was attached.
+- **Replies.** English, French, German and Spanish replies were understandable. Greek replies
+  still contained non-words ("ανακαταστρέψουμε") and wrong grammar. One Ukrainian reply used a
+  non-word ("звіднення").
+- **Duplicates** improved from 0/4 to 1/4, but three real duplicates were still missed.
+
+Compared with the 3B model: category, language and spam handling are now all correct on these
+13 cases, and the vague report gets questions. Duplicates, Greek wording and fixes are still
+weak. This is one run of 13 cases: an indication, not a rate.
+
+## Running the evaluation on a GPU
+
+The CPU run above took about 20 minutes. On a GPU it should take a few minutes, but this has
+**not been measured**: no GPU was available.
+
+- **Needs:** an NVIDIA GPU with at least 8 GB of memory for `qwen2.5:7b-instruct` (about
+  4.7 GB of weights plus context), Docker with the NVIDIA Container Toolkit, and Node 22.
+- **Command:**
+
+  ```sh
+  scripts/eval-gpu.sh                          # qwen2.5:7b-instruct
+  scripts/eval-gpu.sh qwen2.5:14b-instruct     # another model
+  ```
+
+  The script starts Ollama with `--gpus all` on port 11435, pulls the model, checks that
+  Ollama reports the model in GPU memory, and runs `npm run eval` against it.
+
+- **What to record here:** the GPU model, the run time and the same table as above.
+
 ## What changed in the code because of this
 
 1. The OpenAI-compatible provider streams the answer. Node's `fetch` gives up when no response
@@ -96,5 +151,7 @@ Time per report in run 2: 9 s to 1,062 s, median 70 s. The slowest steps were dr
 - The approval queue is what makes this safe: every wrong output above was a proposal that a
   maintainer would have seen and could reject. The wrong fixes looked plausible, which is why
   reading the diff before approving matters.
-- Not measured yet: a 7B or larger local model, and the Anthropic provider. Both need a
-  separate decision (a larger download, or an API key and a paid service).
+- The 7B model on the same CPU (run 4) got category, language and spam right on all 13
+  cases. It still over-asks follow-up questions, finds few duplicates and writes poor Greek.
+- Not measured yet: a GPU run, a model larger than 7B, and the Anthropic provider. Each needs
+  hardware or an API key and a paid service; see `docs/completion/MASTER-ROADMAP.md`.
