@@ -1,14 +1,15 @@
 # Status
 
-Last updated: 2026-12-10, after the release-candidate work recorded in
-[execution/](execution/ROADMAP.md). Before that: work packages A, B and C, a code review of all
+Last updated: 2026-12-11, after the completion work recorded in
+[completion/](completion/MASTER-ROADMAP.md). Before that: the release-candidate work in
+[execution/](execution/ROADMAP.md) (2026-12-10), work packages A, B and C, a code review of all
 three, and a first evaluation with a real local model (2026-12-09).
 
 Everything below marked "tested" was checked by automated tests (`npm test`) or by hand on
 the build machine, as stated. **No real GitHub repository has been used yet**: there is no
 GitHub token on the build machine, and the brief says not to call GitHub before one is added.
-One real language model has been measured: `qwen2.5:3b-instruct` through Ollama on a CPU (see
-[EVALUATION.md](EVALUATION.md)).
+Two real language models have been measured through Ollama on a CPU: `qwen2.5:3b-instruct`
+and `qwen2.5:7b-instruct` (see [EVALUATION.md](EVALUATION.md)).
 
 ## What works
 
@@ -117,6 +118,45 @@ Each item has a test or a recorded check; details in
 - A CI workflow runs lint, typecheck, tests and the build on every push to `main` and every
   pull request.
 
+### Completion work (2026-12-11)
+
+Each item has tests; the evidence per requirement is in
+[completion/MASTER-ROADMAP.md](completion/MASTER-ROADMAP.md).
+
+- **Model calls:**
+  - Short failures (dropped connection, 429, 5xx, 529) are retried with back-off, honouring
+    `Retry-After`.
+  - An answer cut off at the token limit is reported as such.
+  - An optional fallback model (`TEND_LLM_FALLBACK_*`).
+- **GitHub calls:**
+  - A 30-second time limit per request.
+  - Rate limits are waited out when the reset is under a minute away.
+  - Reads are retried after 5xx answers.
+  - The duplicate check pages through up to 1,000 open issues.
+  - GitHub Enterprise via `TEND_GITHUB_API_URL`.
+- **Failed actions:** a maintainer can try a failed action again. A retried pull request uses a
+  new branch.
+- **Sessions** are stored on the server. Signing out ends a session, so a copied cookie stops
+  working, and changing the password ends every session.
+- **Content-Security-Policy:** a nonce-based policy on every page, plus
+  Cross-Origin-Opener-Policy and Permissions-Policy.
+- **Worker:** on SIGTERM it finishes its current step, then stops (checked in Docker: "stopped
+  cleanly", exit code 0).
+- **Dashboard:**
+  - The report list is paged, 50 at a time.
+  - The report list and the audit page no longer load whole tables.
+  - Measured with 10,000 reports: 123 ms → 3 ms. See
+    [completion/PERFORMANCE.md](completion/PERFORMANCE.md).
+- **Checks against real services:** `npm run validate:llm` and `npm run validate:github` check a
+  real model and a real repository. `validate:llm` passed against `qwen2.5:7b-instruct`.
+  `validate:github` has run only against the local simulator.
+- **Docker:** a Docker CI workflow (runs when image files change) and a production overlay with
+  HTTPS through Caddy (`deploy/`). The overlay is prepared but not deployed.
+- **Accessibility:** Lighthouse gives 100 on the four main pages
+  ([ACCESSIBILITY.md](ACCESSIBILITY.md)).
+- **Documentation:** new guides for configuration, deployment, security (threat model),
+  testing, troubleshooting and contributing.
+
 ### Measured with a real local model
 
 `qwen2.5:3b-instruct` on a CPU, 13 hand-labelled reports in 7 languages (`npm run eval`). After
@@ -128,16 +168,18 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
 
 ## Not tested yet
 
-- An evaluation of a 7B or larger local model, and the Anthropic provider. One Greek report was
-  run end to end with `qwen2.5:7b-instruct` (CPU, through Docker): category and language were
-  right, but the model asked needless follow-up questions instead of letting Tend draft an issue,
-  so nothing was drafted. One observation, see
-  [execution/TEST_EVIDENCE.md](execution/TEST_EVIDENCE.md).
-- The real GitHub API (token not available yet).
-- `docker compose up` on a clean Linux server, and the optional `ollama` service. (Docker was
-  run on Windows with Docker Desktop; CI runs the tests on Linux, without Docker.)
-- Screen readers. Labels were checked in the accessibility tree, and keyboard use of the report
-  form was checked in a browser.
+- The Anthropic provider against the real API. It is tested against its documented request
+  and response formats only. `npm run validate:llm` with an Anthropic key is the check.
+- The real GitHub API (token not available yet). The client is tested against a fake API and a
+  local simulator; `npm run validate:github -- --write` on a test repository is the check.
+- A 7B model on a GPU. The 7B model was evaluated on a CPU only (13 cases, 2026-12-11): category
+  and language were right in 13 of 13 cases, but it found 1 of 4 duplicates and over-asks
+  follow-up questions. `scripts/eval-gpu.sh` runs the evaluation on a GPU.
+- `docker compose up` on a clean Linux server, and the optional `ollama` service. Docker was run
+  on Windows with Docker Desktop. The Docker CI workflow will run it on Linux once it is pushed.
+- Screen readers. Lighthouse found no problems, labels were checked in the accessibility tree,
+  and keyboard use of the report form was checked in a browser. The manual procedure is in
+  [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Known limits
 
@@ -150,9 +192,11 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
   and the action fails, but the new empty `tend/...` branch stays (Tend never deletes).
 - Blocking `.github/` stops a fix from changing CI workflows, not from changing code that
   existing CI runs. Reading the diff before approving is the real safeguard.
-- Duplicate check looks at up to 100 open issues; closed issues are not checked.
-- One worker per database. If it stops in the middle of an action, that action is marked
-  failed (never run twice) and must be checked by hand.
+- Duplicate check looks at up to 1,000 open issues (newest first); closed issues are not checked.
+- One worker per database. If it is killed in the middle of an action (not stopped normally),
+  that action is marked failed (never run twice) and must be checked by hand before trying
+  again.
+- The Docker image is 1.4 GB: it holds every dependency, including those used only to build.
 - The public read-only dashboard shows report texts; use it only with demo data.
 - The README screenshot uses example data, not model output.
 

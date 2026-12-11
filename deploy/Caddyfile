@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Caddy gets and renews the TLS certificate for TEND_DOMAIN by itself.
+{$TEND_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy web:3000
+}

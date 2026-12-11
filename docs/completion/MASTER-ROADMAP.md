@@ -13,52 +13,61 @@ Statuses:
 
 Code that already existed starts as `IMPLEMENTED`, not `VERIFIED`.
 
-_Ledger opened at Phase 0. It is updated as each phase lands._
+_Last updated 2026-12-11, at the end of Phase 12._
 
-| ID  | Requirement                    | Status           | Evidence |
-| --- | ------------------------------ | ---------------- | -------- |
-| R1  | Public report form             | IMPLEMENTED      |          |
-| R2  | Rate limits                    | IMPLEMENTED      |          |
-| R3  | No personal data in audit      | IMPLEMENTED      |          |
-| R4  | Category and language          | IMPLEMENTED      |          |
-| R5  | Duplicate check across pages   | IN_PROGRESS      |          |
-| R6  | Follow-up questions            | IMPLEMENTED      |          |
-| R7  | Issue, fix, reply              | IMPLEMENTED      |          |
-| R8  | Untrusted model output         | IMPLEMENTED      |          |
-| R9  | Triage retries                 | IMPLEMENTED      |          |
-| R10 | Approval required              | IMPLEMENTED      |          |
-| R11 | Edit before approval           | IMPLEMENTED      |          |
-| R12 | Never merge or close           | IMPLEMENTED      |          |
-| R13 | Fix committed as reviewed      | IMPLEMENTED      |          |
-| R14 | Retry a failed action          | NOT_STARTED      |          |
-| R15 | Replies stored                 | IMPLEMENTED      |          |
-| R16 | Audit everything               | IMPLEMENTED      |          |
-| R17 | Sign-in                        | IMPLEMENTED      |          |
-| R18 | Real sign-out                  | NOT_STARTED      |          |
-| R19 | Security headers and CSP       | IN_PROGRESS      |          |
-| R20 | Secrets                        | IMPLEMENTED      |          |
-| R21 | Public dashboard hides details | IMPLEMENTED      |          |
-| R22 | Provider interface             | IMPLEMENTED      |          |
-| R23 | Provider retries               | NOT_STARTED      |          |
-| R24 | Fallback provider              | NOT_STARTED      |          |
-| R25 | Provider contract tests        | IN_PROGRESS      |          |
-| R26 | One guarded repository         | IMPLEMENTED      |          |
-| R27 | GitHub limits and outages      | NOT_STARTED      |          |
-| R28 | GitHub contract tests          | NOT_STARTED      |          |
-| R29 | Docker                         | IMPLEMENTED      |          |
-| R30 | Safe migrations                | IMPLEMENTED      |          |
-| R31 | Backup and restore             | IMPLEMENTED      |          |
-| R32 | Health check                   | IMPLEMENTED      |          |
-| R33 | Clean worker stop              | NOT_STARTED      |          |
-| R34 | CI                             | IN_PROGRESS      |          |
-| R35 | Evaluation                     | IN_PROGRESS      |          |
-| R36 | Accessibility                  | IN_PROGRESS      |          |
-| R37 | Performance                    | NOT_STARTED      |          |
-| R38 | Dashboard paging               | NOT_STARTED      |          |
-| R39 | Documentation                  | IN_PROGRESS      |          |
-| R40 | Licence                        | IMPLEMENTED      |          |
-| X1  | Real GitHub API                | BLOCKED_EXTERNAL |          |
-| X2  | Real Anthropic API             | BLOCKED_EXTERNAL |          |
-| X3  | 7B evaluation on a GPU         | BLOCKED_EXTERNAL |          |
-| X4  | Native Linux host              | BLOCKED_EXTERNAL |          |
-| X5  | Screen reader                  | BLOCKED_EXTERNAL |          |
+| ID  | Requirement                    | Status           | Evidence                                                                                                                                                                                                                                              |
+| --- | ------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Public report form             | VERIFIED         | `web.test.ts` (length, bot field); focus after error: execution/TEST_EVIDENCE P3; submitted in a browser against the Docker build, 2026-12-11                                                                                                         |
+| R2  | Rate limits                    | VERIFIED         | `web.test.ts` "limits how many reports one client can send", "ignores forwarding headers unless a trusted proxy is configured"                                                                                                                        |
+| R3  | No personal data in audit      | VERIFIED         | `store.test.ts` "does not copy personal details into the audit log"; `executor.test.ts` (no contact in the audit log)                                                                                                                                 |
+| R4  | Category and language          | VERIFIED         | `triage.test.ts` (language re-ask and fallbacks); `language.test.ts`; 7B CPU eval 13/13 category and language (EVALUATION run 4)                                                                                                                      |
+| R5  | Duplicate check across pages   | VERIFIED         | `github-resilience.test.ts` paging, 1,000-issue limit, PRs not counted, page limit; `triage.test.ts` "ignores a duplicate number that is not an open issue", "does not run the duplicate check for questions"                                         |
+| R6  | Follow-up questions            | VERIFIED         | `triage.test.ts` "asks follow-up questions when information is missing"                                                                                                                                                                               |
+| R7  | Issue, fix, reply              | VERIFIED         | `triage.test.ts` "turns a Greek bug report into an English issue and a Greek reply"; `fix.test.ts`; `integration.test.ts`                                                                                                                             |
+| R8  | Untrusted model output         | VERIFIED         | `triage.test.ts` injection cases, delimited blocks; `llm.test.ts` "drops fields that are not in the schema"; `fix.test.ts` CI-config refusal                                                                                                          |
+| R9  | Triage retries                 | VERIFIED         | `triage.test.ts` "records failures and stops retrying after the limit"; `store-paging.test.ts` "says whether the worker has work"; retry button in report page                                                                                        |
+| R10 | Approval required              | VERIFIED         | `executor.test.ts` "does nothing while actions are pending"; `actions.test.ts` "refuses every change with …" and "checks the session first in every action"                                                                                           |
+| R11 | Edit before approval           | VERIFIED         | `store.test.ts` "lets a maintainer edit only the editable fields", "refuses edits that break the schema"                                                                                                                                              |
+| R12 | Never merge or close           | VERIFIED         | `guards.test.ts` "blocks merging, deleting and closing", "blocks non-draft pull requests", "blocks a merge request before it reaches the network"                                                                                                     |
+| R13 | Fix committed as reviewed      | VERIFIED         | `executor.test.ts` "fails the PR without committing when the code changed since drafting", "commits nothing if the default branch moves…"                                                                                                             |
+| R14 | Retry a failed action          | VERIFIED         | `worker.test.ts` (3 retry tests); `executor.test.ts` "uses a fresh branch when a pull request that failed after branching is retried"; `actions.test.ts` "a maintainer can send a failed action back to the worker"                                   |
+| R15 | Replies stored                 | VERIFIED         | `integration.test.ts`; approved in a browser against the Docker build: audit shows `delivery: stored` (2026-12-11)                                                                                                                                    |
+| R16 | Audit everything               | VERIFIED         | `store.test.ts`, `sessions.test.ts` (session start and end audited); audit page checked in a browser                                                                                                                                                  |
+| R17 | Sign-in                        | VERIFIED         | `web.test.ts` "compares passwords and refuses when none is configured"; `actions.test.ts` cookie flags (httpOnly, SameSite=Lax, 12 h)                                                                                                                 |
+| R18 | Real sign-out                  | VERIFIED         | `actions.test.ts` "signing out ends the session on the server…"; `web.test.ts` "stops accepting tokens when the admin password changes"; mutation check: removing the DB check failed 2 tests                                                         |
+| R19 | Security headers and CSP       | VERIFIED         | `web.test.ts` CSP tests; `curl -I` on the Docker build showed the CSP with a nonce, X-Frame-Options, COOP, Permissions-Policy; browser: no CSP errors on /report, sign-in, dashboard, report and audit pages                                          |
+| R20 | Secrets                        | VERIFIED         | `.gitignore` and `.dockerignore` hold `.env`; gitleaks clean (final gates, FINAL-100-PERCENT-REPORT §6); audit-log tests above                                                                                                                        |
+| R21 | Public dashboard hides details | IMPLEMENTED      | Code: `reports/[id]/page.tsx` shows name and contact only to a maintainer; server actions refuse visitors (`actions.test.ts`). The page itself has no test.                                                                                           |
+| R22 | Provider interface             | VERIFIED         | `llm.test.ts` "defaults to an OpenAI-compatible provider", "builds the Anthropic provider when asked"; `npm run validate:llm` ALL PASSED with Ollama qwen2.5:7b-instruct (2026-12-11)                                                                 |
+| R23 | Provider retries               | VERIFIED         | `llm-resilience.test.ts` (9 retry tests)                                                                                                                                                                                                              |
+| R24 | Fallback provider              | VERIFIED         | `llm-resilience.test.ts` fallback tests (5)                                                                                                                                                                                                           |
+| R25 | Provider contract tests        | VERIFIED         | `llm-contract.test.ts` (Anthropic and OpenAI documented shapes)                                                                                                                                                                                       |
+| R26 | One guarded repository         | VERIFIED         | `guards.test.ts`, `local-github.test.ts`, `integration.test.ts`                                                                                                                                                                                       |
+| R27 | GitHub limits and outages      | VERIFIED         | `github-resilience.test.ts` rate limits, 5xx, timeouts; simulator run of `validate:github --write` ALL PASSED (simulation, not GitHub)                                                                                                                |
+| R28 | GitHub contract tests          | VERIFIED         | `github-resilience.test.ts` "sends the documented fields for each write, and nothing else", URL filter tests; `guards.test.ts` fake API                                                                                                               |
+| R29 | Docker                         | VERIFIED         | Docker Desktop (Linux containers), 2026-12-11: image built, web `healthy`, both containers uid 1000. Native Linux: X4                                                                                                                                 |
+| R30 | Safe migrations                | VERIFIED         | `database.test.ts` "skips a migration another process applied after this one started"                                                                                                                                                                 |
+| R31 | Backup and restore             | VERIFIED         | `database.test.ts` backup and restore tests; `docker compose exec web npm run backup` in the Docker build: "Backup written and checked"                                                                                                               |
+| R32 | Health check                   | VERIFIED         | `apps/web/test/health.test.ts` (200 and 503); Docker health check `healthy`                                                                                                                                                                           |
+| R33 | Clean worker stop              | VERIFIED         | `worker.test.ts` stop tests; `docker compose stop worker`: "stopped cleanly", exit code 0, in about 1 s                                                                                                                                               |
+| R34 | CI                             | IMPLEMENTED      | `ci.yml` ran on main (run 48605963942, success, 2026-12-10). `docker.yml` written and its steps run by hand on Docker Desktop; it has not run in GitHub Actions because this work may not push                                                        |
+| R35 | Evaluation                     | VERIFIED         | `npm run eval` with qwen2.5:7b-instruct on CPU, 13 cases (EVALUATION run 4); `scripts/eval-gpu.sh` (syntax checked with `sh -n`, not run: no GPU)                                                                                                     |
+| R36 | Accessibility                  | VERIFIED         | Lighthouse 100 on /report, sign-in, dashboard and report pages (ACCESSIBILITY.md); keyboard order and 3 px focus on the report page; written screen-reader procedure. The screen-reader pass itself is X5                                             |
+| R37 | Performance                    | VERIFIED         | `npm run bench` (PERFORMANCE.md): dashboard 123 ms → 2.9 ms at 10,000 reports; report list is one query plus counts per page                                                                                                                          |
+| R38 | Dashboard paging               | VERIFIED         | `store-paging.test.ts` (4 paging tests); "Older reports" link in the dashboard                                                                                                                                                                        |
+| R39 | Documentation                  | VERIFIED         | README, CONFIGURATION, DEPLOYMENT, OPERATIONS, TROUBLESHOOTING, SECURITY, ARCHITECTURE (web interface), TESTING, ACCESSIBILITY, CONTRIBUTING; each claim checked against the code while writing; final independent review in FINAL-100-PERCENT-REPORT |
+| R40 | Licence                        | VERIFIED         | `LICENSE` is MPL-2.0; a scan of every tracked and new .ts/.tsx/.js/.sh/.yml/.css file found no file without an SPDX header                                                                                                                            |
+| X1  | Real GitHub API                | BLOCKED_EXTERNAL | Procedure: `npm run validate:github -- --write` on a test repository (TESTING.md). Simulator only so far                                                                                                                                              |
+| X2  | Real Anthropic API             | BLOCKED_EXTERNAL | Procedure: `npm run validate:llm` with `TEND_LLM_PROVIDER=anthropic` and a key                                                                                                                                                                        |
+| X3  | 7B evaluation on a GPU         | BLOCKED_EXTERNAL | CPU run done (about 20 min). Procedure: `scripts/eval-gpu.sh`                                                                                                                                                                                         |
+| X4  | Native Linux host              | BLOCKED_EXTERNAL | Procedure: the Docker CI workflow on a pull request, or the README quick start on Linux                                                                                                                                                               |
+| X5  | Screen reader                  | BLOCKED_EXTERNAL | Procedure: ACCESSIBILITY.md, "Manual screen-reader check"                                                                                                                                                                                             |
+
+## Completion, measured four ways
+
+| Measure                | Result           | How it is counted                                                                                                 |
+| ---------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Implementation         | 40 of 40 (100 %) | Requirements R1–R40 with code in place                                                                            |
+| Automated verification | 38 of 40 (95 %)  | Requirements with a named test or recorded command that passed on this branch (R21 and R34 are partly unverified) |
+| External validation    | 0 of 5 (0 %)     | X1–X5 need a token, a paid key, a GPU, a Linux host or a person. X3 has a CPU run; X4 has a Docker Desktop run    |
+| Production deployment  | 0 %              | Prepared (`deploy/`, DEPLOYMENT.md), not deployed: out of scope for this work                                     |

@@ -52,6 +52,14 @@ docker compose run --rm --no-deps worker npm run restore -- /data/restore.sqlite
 docker compose up -d
 ```
 
+## Stopping
+
+`docker compose stop` (or Ctrl+C without Docker) is safe. The worker finishes the step it is
+on, waits up to 25 seconds for it, starts nothing new and logs `stopped cleanly`. Docker allows
+it 30 seconds before forcing it. If it is killed during a GitHub action anyway, that action is
+marked failed on the next start and never run twice: check GitHub, then use **Try again** on the
+report page if nothing was created.
+
 ## Upgrade
 
 ```sh
@@ -74,3 +82,8 @@ logs). Give the volume to the `node` user once:
 ```sh
 docker compose run --rm --no-deps --user root worker chown -R node:node /data
 ```
+
+## On a server
+
+HTTPS, the reverse proxy and the production settings are in [DEPLOYMENT.md](DEPLOYMENT.md).
+When something goes wrong, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
