@@ -48,9 +48,9 @@ export interface Runtime {
   fixDrafter: FixDrafter;
 }
 
-export function createRuntimeFromEnv(): Runtime {
+export function createRuntimeFromEnv(log: (line: string) => void = () => {}): Runtime {
   const { db, config } = openDatabaseFromEnv();
-  const llm = createProviderFromEnv();
+  const llm = createProviderFromEnv(process.env, log);
   const github = createGitHubClient(db, config);
   return { db, config, llm, github, fixDrafter: createFixDrafter({ llm, github }) };
 }
