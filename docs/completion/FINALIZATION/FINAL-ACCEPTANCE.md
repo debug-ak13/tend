@@ -119,3 +119,26 @@ changed components were checked in a Docker build locally (above).
 Implementation 40 of 40 and automated verification 40 of 40, as above. External checks that
 were possible here are done (X1 GitHub, X4 Linux CI). Of the remaining external checks, X3 needs
 hardware this machine lacks and X5 needs a person; X2 is excluded.
+
+## Closure check after both merges
+
+Date: 2026-12-11, 14:50 +02:00. Read-only checks, plus these notes.
+
+- `main` is `d579c7d` (PR #2, squash). Its tree equals PR #2's head `d89a3bd`, which in turn
+  contains PR #1 (`43edc0a`, tree equal to PR #1's head `a91b389`).
+- CI on `d579c7d` (push): success. CI on `d89a3bd` (pull request): success (run 48785414332).
+  Docker last ran on `main` at `43edc0a`: success. It did not run for PR #2 because of its path
+  filter (above).
+- GitHub settings: re-checked in [PHASE-04](PHASE-04-GITHUB-SECURITY.md#re-check-after-both-merges-2026-12-11-1450-0200).
+- The lost `.env`: follow-up and a rotation checklist in
+  [PHASE-03](PHASE-03-SECURITY-INCIDENT.md#follow-up-2026-12-11-1450-0200).
+- **Linux:** WSL has only Docker Desktop's internal `docker-desktop` distribution, with no general
+  Linux distribution and no native Linux machine. B4 therefore stays at "Docker CI on
+  `ubuntu-latest` passed; `ollama` profile run on Docker Desktop".
+- **Screen reader:** Windows Narrator is installed (`C:\Windows\System32\Narrator.exe`); NVDA is
+  not. The procedure in [ACCESSIBILITY.md](../../ACCESSIBILITY.md) can be followed with Narrator
+  (Ctrl+Win+Enter). Nobody has done it yet.
+- **GPU:** the only adapter is an AMD Radeon; there is no `nvidia-smi`. X3 stays hardware-blocked.
+- **Leftovers:** none from this work. The `tend` Compose project (container `tend-ollama-1`,
+  images `tend-web` and `tend-worker`, volume `tend_ollama-models`, all from 2026-12-09) belongs to
+  the private checkout and was left alone.
