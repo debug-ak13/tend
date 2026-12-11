@@ -116,8 +116,10 @@ export function restoreLineEndings(original: string | null, content: string): st
   return content.replace(/\n/g, '\r\n');
 }
 
-/** Most open issues Tend reads for the duplicate check (10 pages of 100). */
+/** Most open issues Tend reads for the duplicate check, newest first. */
 export const MAX_OPEN_ISSUES = 1000;
+/** Most pages of 100 it fetches for them; the list also contains pull requests. */
+export const MAX_ISSUE_PAGES = 30;
 /** Longest wait for a rate limit to reset before Tend gives up on a request. */
 export const MAX_RATE_LIMIT_WAIT_MS = 60_000;
 
@@ -246,16 +248,18 @@ export class OctokitGitHubClient implements GitHubClient {
     return this.defaultBranch;
   }
 
-  /** Open issues, newest first, across pages, up to MAX_OPEN_ISSUES. Pull requests are skipped. */
+  /**
+   * Open issues, newest first, across pages: at most MAX_OPEN_ISSUES issues from at most
+   * MAX_ISSUE_PAGES pages. Pull requests are skipped and do not count toward the limit.
+   */
   async listOpenIssues(): Promise<IssueSummary[]> {
     const issues: IssueSummary[] = [];
-    let seen = 0;
+    let pages = 0;
     for await (const { data } of this.octokit.paginate.iterator(
       this.octokit.rest.issues.listForRepo,
       { ...this.base, state: 'open', per_page: 100 },
     )) {
       for (const issue of data) {
-        if (seen++ >= MAX_OPEN_ISSUES) return issues;
         if (issue.pull_request) continue;
         issues.push({
           number: issue.number,
@@ -263,7 +267,9 @@ export class OctokitGitHubClient implements GitHubClient {
           body: issue.body ?? '',
           url: issue.html_url,
         });
+        if (issues.length >= MAX_OPEN_ISSUES) return issues;
       }
+      if (++pages >= MAX_ISSUE_PAGES) break;
     }
     return issues;
   }

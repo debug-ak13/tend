@@ -6,7 +6,12 @@
 // scripts/validate-github.ts (see docs/completion).
 
 import { describe, expect, it } from 'vitest';
-import { checkRequest, MAX_OPEN_ISSUES, OctokitGitHubClient } from '../src/github/octokit';
+import {
+  checkRequest,
+  MAX_ISSUE_PAGES,
+  MAX_OPEN_ISSUES,
+  OctokitGitHubClient,
+} from '../src/github/octokit';
 
 const REPO = 'alex/tend-demo-app';
 const API = 'https://api.github.com';
@@ -111,7 +116,26 @@ describe('listOpenIssues paging', () => {
     });
     const { c } = client(fetchImpl);
     expect(await c.listOpenIssues()).toHaveLength(MAX_OPEN_ISSUES);
-    expect(calls.length).toBe(MAX_OPEN_ISSUES / 100 + 1);
+    expect(calls.length).toBe(MAX_OPEN_ISSUES / 100);
+  });
+
+  it('does not count pull requests toward the limit, and stops after a page limit', async () => {
+    // Every page: 80 pull requests and 20 issues.
+    const { fetchImpl, calls } = fakeGitHub({
+      [`GET ${P}/issues`]: (url) => {
+        const page = Number(url.searchParams.get('page') ?? '1');
+        return {
+          body: Array.from({ length: 100 }, (_, i) => issue(9000 - (page - 1) * 100 - i, i < 80)),
+          headers: {
+            link: `<${API}${P}/issues?state=open&per_page=100&page=${page + 1}>; rel="next"`,
+          },
+        };
+      },
+    });
+    const { c } = client(fetchImpl);
+    const issues = await c.listOpenIssues();
+    expect(calls).toHaveLength(MAX_ISSUE_PAGES);
+    expect(issues).toHaveLength(MAX_ISSUE_PAGES * 20);
   });
 });
 
@@ -215,6 +239,20 @@ describe('server errors and timeouts', () => {
     const started = Date.now();
     await expect(c.createIssue({ title: 't', body: 'b', labels: [] })).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it('tries a timed-out read again, like a dropped connection, then gives up', async () => {
+    let calls = 0;
+    const hanging = ((_input: unknown, init: RequestInit = {}) => {
+      calls++;
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+      });
+    }) as typeof fetch;
+    const { c, waits } = client(hanging, { timeoutMs: 30 });
+    await expect(c.listOpenIssues()).rejects.toThrow();
+    expect(calls).toBe(3); // the first try and 2 retries
+    expect(waits).toHaveLength(2);
   });
 });
 

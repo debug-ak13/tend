@@ -157,11 +157,12 @@ function Outcome({ action, canDecide }: { action: StoredAction; canDecide: boole
           <form action={retryAction}>
             <input type="hidden" name="actionId" value={action.id} />
             <p className="hint" id={`retry-${action.id}-hint`}>
-              {action.kind === 'create_issue' || action.kind === 'open_draft_pr'
-                ? `Check GitHub first: if the ${
-                    action.kind === 'create_issue' ? 'issue' : 'pull request'
-                  } was in fact created, trying again makes a duplicate.`
-                : 'Trying again records the message as sent again.'}
+              {action.kind === 'create_issue'
+                ? 'Check GitHub first: if the issue was in fact created, trying again makes a duplicate.'
+                : action.kind === 'open_draft_pr'
+                  ? 'Check GitHub first: if the pull request was in fact opened, trying again makes a duplicate. ' +
+                    'Trying again uses a new branch; a branch left by the failed attempt can be deleted.'
+                  : 'Trying again records the message as sent again.'}
             </p>
             <button
               type="submit"

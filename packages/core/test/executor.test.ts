@@ -10,6 +10,7 @@ import {
   getAction,
   getReport,
   listAuditEvents,
+  retryFailedAction,
   saveTriageResult,
 } from '../src/store';
 import { FakeGitHub, memoryDb } from './helpers';
@@ -138,6 +139,26 @@ describe('runApprovedActions', () => {
     expect(action.error).toContain('changed on main');
     expect(fake.commits).toHaveLength(0);
     expect(fake.pulls).toHaveLength(0);
+  });
+
+  it('uses a fresh branch when a pull request that failed after branching is retried', async () => {
+    const { db, fake, github, pr } = setup();
+    const openPull = fake.openDraftPullRequest.bind(fake);
+    fake.openDraftPullRequest = async () => {
+      throw new Error('502 Bad Gateway');
+    };
+    approveAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    expect(getAction(db, pr.id)!.status).toBe('failed');
+    expect(fake.branches.has('tend/fix-sorting-abc123')).toBe(true);
+
+    fake.openDraftPullRequest = openPull;
+    retryFailedAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    const action = getAction(db, pr.id)!;
+    expect(action.status).toBe('executed');
+    expect(action.result).toMatchObject({ branch: 'tend/fix-sorting-abc123-retry-1' });
+    expect(fake.pulls.at(-1)!.head).toBe('tend/fix-sorting-abc123-retry-1');
   });
 
   it('records GitHub errors as failed actions', async () => {

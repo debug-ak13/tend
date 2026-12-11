@@ -16,6 +16,7 @@ import {
   claimApprovedAction,
   effectivePayload,
   listActions,
+  listAuditEvents,
   markActionExecuted,
   markActionFailed,
   type StoredAction,
@@ -65,31 +66,38 @@ export async function performAction(
       const issueNumber = issueAction?.result?.issueNumber;
       const body = issueNumber ? `${p.body}\n\nRefs #${issueNumber}` : p.body;
 
-      await deps.github.createBranch(p.branchName, base);
+      // A retried pull request gets a fresh branch. The failed attempt may have created its
+      // branch before failing, and Tend never reuses or deletes a branch.
+      const retries = listAuditEvents(db, { refIds: [action.id], limit: 1000 }).filter(
+        (e) => e.event === 'action.retry_requested',
+      ).length;
+      const branch = retries > 0 ? `${p.branchName}-retry-${retries}` : p.branchName;
+
+      await deps.github.createBranch(branch, base);
       // The default branch may have moved between reading and branching. Commits replace
       // whole files, so check the new branch still holds exactly what the edits were applied
       // to; otherwise someone else's change would be silently undone. The empty branch stays
       // behind in that case, because Tend never deletes anything.
       for (const [path, content] of originals) {
-        if ((await deps.github.readFile(path, p.branchName)) !== content) {
+        if ((await deps.github.readFile(path, branch)) !== content) {
           throw new Error(
             `"${path}" changed on ${base} while the pull request was being prepared. ` +
-              `Nothing was committed; branch ${p.branchName} can be deleted.`,
+              `Nothing was committed; branch ${branch} can be deleted.`,
           );
         }
       }
       await deps.github.commitFiles({
-        branch: p.branchName,
+        branch,
         message: p.title,
         files: [...applied.files].map(([path, content]) => ({ path, content })),
       });
       const pr = await deps.github.openDraftPullRequest({
         title: p.title,
         body,
-        head: p.branchName,
+        head: branch,
         base,
       });
-      return { pullNumber: pr.number, url: pr.url, branch: p.branchName, draft: true };
+      return { pullNumber: pr.number, url: pr.url, branch, draft: true };
     }
 
     case 'reply_to_reporter':

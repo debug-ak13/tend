@@ -15,7 +15,10 @@ import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from
 export const SESSION_COOKIE = 'tend_session';
 export const SESSION_HOURS = 12;
 
-let fallbackSecret: string | undefined;
+// Kept on globalThis, not in a module variable: Next.js may load this module more than once
+// (for example once for server actions and once for pages), and every copy must sign with
+// the same secret.
+const globalForSession = globalThis as unknown as { tendFallbackSecret?: string };
 
 /**
  * The secret that signs session cookies. Without TEND_SESSION_SECRET a random one is made
@@ -25,8 +28,8 @@ export function sessionSecret(env: NodeJS.ProcessEnv = process.env): string {
   if (env.TEND_SESSION_SECRET && env.TEND_SESSION_SECRET.length >= 16) {
     return env.TEND_SESSION_SECRET;
   }
-  fallbackSecret ??= randomBytes(32).toString('hex');
-  return fallbackSecret;
+  globalForSession.tendFallbackSecret ??= randomBytes(32).toString('hex');
+  return globalForSession.tendFallbackSecret;
 }
 
 const fingerprints = new Map<string, string>();
