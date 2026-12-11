@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getTriage, listActions, listReports, type ReportStatus } from '@tend/core';
+import {
+  countActions,
+  countActionsByReport,
+  listReportPage,
+  workerHasWork,
+  type ReportCursor,
+  type ReportStatus,
+} from '@tend/core';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { DashboardHeader } from '@/components/DashboardHeader';
 import { Status } from '@/components/Status';
@@ -27,32 +34,53 @@ const categoryWords = {
   spam: 'Spam',
 };
 
+const PAGE_SIZE = 50;
+
+/** A page cursor in the URL: `<created at>~<report id>`. Anything else means the first page. */
+function readCursor(value: string | undefined): ReportCursor | undefined {
+  const match = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)~([0-9a-f-]{36})$/.exec(value ?? '');
+  return match ? { createdAt: match[1]!, id: match[2]! } : undefined;
+}
+
+function pageHref(status: ReportStatus | undefined, before?: ReportCursor): string {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (before) params.set('before', `${before.createdAt}~${before.id}`);
+  const query = params.toString();
+  return query ? `/dashboard?${query}` : '/dashboard';
+}
+
 export default async function Dashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; before?: string }>;
 }) {
   const role = await viewer();
   const [db, config] = [await getDb(), await getConfig()];
-  const { status } = await searchParams;
+  const { status, before } = await searchParams;
   const filter = filters.find((f) => f.value === status)?.value;
-  const reports = listReports(db, { status: filter });
-  const pending = listActions(db, { status: 'pending' });
-  const busy =
-    listReports(db, { status: 'new' }).some((r) => r.triageAttempts < 3) ||
-    listActions(db, { status: 'approved' }).length > 0;
+  const cursor = readCursor(before);
+  const page = listReportPage(db, { status: filter, limit: PAGE_SIZE, before: cursor });
+  const reports = page.items;
+  const pendingTotal = countActions(db, 'pending');
+  const waitingByReport = countActionsByReport(
+    db,
+    'pending',
+    reports.map((r) => r.id),
+  );
+  const busy = workerHasWork(db);
 
   return (
     <>
       <DashboardHeader current="/dashboard" role={role} githubMode={config.githubMode} />
       <main id="main" className="page">
         <h1>Reports</h1>
-        {pending.length > 0 ? (
+        {pendingTotal > 0 ? (
           <div className="notice wait">
             <p>
               <strong>
-                {pending.length} proposed {pending.length === 1 ? 'action is' : 'actions are'}{' '}
-                waiting for a decision.
+                {pendingTotal} proposed {pendingTotal === 1 ? 'action is' : 'actions are'} waiting
+                for a decision.
               </strong>{' '}
               Nothing is posted or sent until a maintainer approves it.
             </p>
@@ -70,16 +98,18 @@ export default async function Dashboard({
                 {f.value === filter ? (
                   <strong aria-current="true">{f.label}</strong>
                 ) : (
-                  <Link href={f.value ? `/dashboard?status=${f.value}` : '/dashboard'}>
-                    {f.label}
-                  </Link>
+                  <Link href={pageHref(f.value)}>{f.label}</Link>
                 )}
               </span>
             ))}
           </p>
         </nav>
 
-        {reports.length === 0 ? (
+        {reports.length === 0 && cursor ? (
+          <p>
+            No older reports. <Link href={pageHref(filter)}>Back to the newest</Link>.
+          </p>
+        ) : reports.length === 0 ? (
           <p>
             No reports yet. Reports sent through the <Link href="/report">report form</Link> appear
             here.
@@ -99,8 +129,8 @@ export default async function Dashboard({
               </thead>
               <tbody>
                 {reports.map((report) => {
-                  const triage = getTriage(db, report.id);
-                  const waiting = pending.filter((a) => a.reportId === report.id).length;
+                  const triage = report.triage;
+                  const waiting = waitingByReport.get(report.id) ?? 0;
                   return (
                     <tr key={report.id}>
                       <td data-label="Received">
@@ -144,6 +174,15 @@ export default async function Dashboard({
               </tbody>
             </table>
           </div>
+        )}
+        {(cursor || page.next) && (
+          <nav aria-label="Pages of reports" className="pager">
+            <p className="small">
+              {cursor && <Link href={pageHref(filter)}>Newest reports</Link>}
+              {cursor && page.next && ' · '}
+              {page.next && <Link href={pageHref(filter, page.next)}>Older reports</Link>}
+            </p>
+          </nav>
         )}
       </main>
     </>

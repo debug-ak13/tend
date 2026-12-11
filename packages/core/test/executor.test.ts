@@ -10,6 +10,7 @@ import {
   getAction,
   getReport,
   listAuditEvents,
+  retryFailedAction,
   saveTriageResult,
 } from '../src/store';
 import { FakeGitHub, memoryDb } from './helpers';
@@ -19,7 +20,7 @@ const edits = [
   { path: 'src/events.js', find: 'a.date.localeCompare(b.date)', replace: 'toTime(a) - toTime(b)' },
 ];
 
-function setup() {
+function setup(branchName = 'tend/fix-sorting-abc123') {
   const db = memoryDb();
   const fake = new FakeGitHub({ 'src/events.js': source }, [{ title: 'Old', body: 'old' }]);
   const github = new GuardedGitHubClient(fake, fake.repo);
@@ -44,7 +45,7 @@ function setup() {
         payload: {
           title: 'Fix: Sorting is wrong',
           body: 'Compare dates as dates.',
-          branchName: 'tend/fix-sorting-abc123',
+          branchName,
           explanation: 'Compare dates as dates.',
           edits,
           diff: applyEdits(new Map([['src/events.js', source]]), edits).diff,
@@ -138,6 +139,44 @@ describe('runApprovedActions', () => {
     expect(action.error).toContain('changed on main');
     expect(fake.commits).toHaveLength(0);
     expect(fake.pulls).toHaveLength(0);
+  });
+
+  it('uses a fresh branch when a pull request that failed after branching is retried', async () => {
+    const { db, fake, github, pr } = setup();
+    const openPull = fake.openDraftPullRequest.bind(fake);
+    fake.openDraftPullRequest = async () => {
+      throw new Error('502 Bad Gateway');
+    };
+    approveAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    expect(getAction(db, pr.id)!.status).toBe('failed');
+    expect(fake.branches.has('tend/fix-sorting-abc123')).toBe(true);
+
+    fake.openDraftPullRequest = openPull;
+    retryFailedAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    const action = getAction(db, pr.id)!;
+    expect(action.status).toBe('executed');
+    expect(action.result).toMatchObject({ branch: 'tend/fix-sorting-abc123-retry-1' });
+    expect(fake.pulls.at(-1)!.head).toBe('tend/fix-sorting-abc123-retry-1');
+  });
+
+  it('shortens a long branch name so the retry suffix still fits the guard', async () => {
+    // Drafted names are shorter, but the schema allows up to 61 characters after tend/.
+    const { db, fake, github, pr } = setup('tend/' + 'a'.repeat(61));
+    const openPull = fake.openDraftPullRequest.bind(fake);
+    fake.openDraftPullRequest = async () => {
+      throw new Error('502 Bad Gateway');
+    };
+    approveAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    fake.openDraftPullRequest = openPull;
+    retryFailedAction(db, pr.id, 'maintainer');
+    await runApprovedActions(db, { github });
+    const branch = fake.pulls.at(-1)!.head;
+    expect(getAction(db, pr.id)!.status).toBe('executed');
+    expect(branch).toBe('tend/' + 'a'.repeat(53) + '-retry-1');
+    expect(branch.length).toBe(66);
   });
 
   it('records GitHub errors as failed actions', async () => {

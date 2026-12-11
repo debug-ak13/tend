@@ -100,4 +100,26 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    description: 'Maintainer sessions, so signing out ends a session on the server',
+    sql: `
+      CREATE TABLE maintainer_sessions (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        ended_at TEXT
+      );
+      CREATE INDEX maintainer_sessions_expires ON maintainer_sessions (expires_at);
+    `,
+  },
+  {
+    version: 4,
+    description: 'Indexes for the paged report list and per-report action counts',
+    sql: `
+      CREATE INDEX reports_created ON reports (created_at, id);
+      CREATE INDEX reports_status_created ON reports (status, created_at, id);
+      CREATE INDEX proposed_actions_status_report ON proposed_actions (status, report_id);
+    `,
+  },
 ];

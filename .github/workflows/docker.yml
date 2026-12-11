@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Build the Docker image and start it, only when something that affects the image changes.
+# Checks that the web container becomes healthy, runs as a non-root user and sends the
+# security headers, and that the worker starts. No outside service is called: GitHub mode is
+# local and no model is needed until a report arrives.
+name: Docker
+
+on:
+  # main takes direct pushes (docs/execution/DECISIONS.md, E4), so pushes are checked too.
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - docker-compose.yml
+      - .dockerignore
+      - .npmrc
+      - package-lock.json
+      - '**/package.json'
+      - 'deploy/**'
+      - .github/workflows/docker.yml
+  pull_request:
+    paths:
+      - Dockerfile
+      - docker-compose.yml
+      - .dockerignore
+      - .npmrc
+      - package-lock.json
+      - '**/package.json'
+      - 'deploy/**'
+      - .github/workflows/docker.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write a throwaway .env
+        run: |
+          {
+            echo "TEND_ADMIN_PASSWORD=ci-only-$(openssl rand -hex 12)"
+            echo "TEND_SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "TEND_LLM_MODEL=not-used-in-this-check"
+          } > .env
+      - name: Check the production overlay is valid
+        run: TEND_DOMAIN=tend.example.org docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml config -q
+      - run: docker compose up -d --build web worker
+      - name: Wait for the web container to be healthy
+        run: |
+          for i in $(seq 1 40); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q web)")
+            [ "$state" = healthy ] && exit 0
+            sleep 3
+          done
+          docker compose logs; exit 1
+      - name: Check the running containers
+        run: |
+          test "$(docker compose exec -T web id -u)" != 0
+          test "$(docker compose exec -T worker id -u)" != 0
+          curl -fsI http://127.0.0.1:3000/report | grep -i '^content-security-policy:.*nonce-'
+          docker compose logs worker | grep 'started. GitHub mode: local'
+      - name: Stop, and check the worker stopped cleanly
+        run: |
+          docker compose stop worker
+          docker compose logs worker | grep 'stopped cleanly'
+      - if: always()
+        run: docker compose down -v

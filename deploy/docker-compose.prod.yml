@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Production overlay: HTTPS through Caddy, the web app no longer published directly.
+# Prepared and checked with `docker compose config` (Compose 5.7.1); not deployed anywhere yet.
+# Needs Docker Compose 2.24.4 or later for `!reset`.
+#
+#   TEND_DOMAIN=tend.example.org docker compose \
+#     -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+#
+# See docs/DEPLOYMENT.md.
+
+services:
+  web:
+    # Only Caddy talks to the web app; nothing is published on the host.
+    ports: !reset []
+    environment:
+      # Caddy sets X-Forwarded-For, so rate limits can apply per client.
+      TEND_TRUST_PROXY: 'true'
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      - web
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      TEND_DOMAIN: ${TEND_DOMAIN:?Set TEND_DOMAIN to the public host name}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

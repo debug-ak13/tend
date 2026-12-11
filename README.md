@@ -81,10 +81,9 @@ then:
 ollama pull qwen2.5:7b-instruct
 ```
 
-The 7B model is the suggested default but has not been evaluated yet; the measured results
-below are for a 3B model. One Greek report run with the 7B model got the category and language
-right but asked needless follow-up questions instead of drafting an issue
-([docs/execution/TEST_EVIDENCE.md](docs/execution/TEST_EVIDENCE.md)).
+The 7B model is the suggested default. On a CPU it got the category and language right in all
+13 evaluation cases, but it is slow (a median of 55 seconds a report, up to 5.5 minutes) and
+asks needless follow-up questions. See [docs/EVALUATION.md](docs/EVALUATION.md), run 4.
 
 ```ini
 TEND_LLM_PROVIDER=openai-compatible
@@ -167,7 +166,10 @@ Measured with `qwen2.5:3b-instruct` on a CPU, on 13 labelled test reports in 7 l
   and the language (11 of 12).
 - **Not usable with this model:** duplicate detection, follow-up questions, Greek replies and
   code fixes.
-- **Not yet evaluated:** larger models (one 7B run, above) and the Anthropic provider.
+- **With `qwen2.5:7b-instruct`, also on a CPU** (13 cases, 2026-12-11): category and language
+  right in 13 of 13, but 1 of 4 duplicates found, too many follow-up questions and weak Greek
+  replies ([docs/EVALUATION.md](docs/EVALUATION.md)).
+- **Not yet evaluated:** a model on a GPU, and the Anthropic provider against the real API.
 
 ## Limits
 
@@ -177,8 +179,9 @@ are not e-mailed (the maintainer copies them); there is one maintainer password,
 accounts; drafted fixes are not run against the project's tests; and quality depends on the
 model you use.
 
-If you expose Tend beyond your own machine, put it behind HTTPS (a reverse proxy such as Caddy
-or nginx) and set `TEND_TRUST_PROXY=true` so rate limits apply per client.
+If you expose Tend beyond your own machine, put it behind HTTPS and set
+`TEND_TRUST_PROXY=true` so rate limits apply per client. `deploy/` has a ready overlay with
+Caddy; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Roadmap
 
@@ -191,15 +194,30 @@ or nginx) and set `TEND_TRUST_PROXY=true` so rate limits apply per client.
 ## Development
 
 ```sh
-npm test         # unit and integration tests (model and GitHub are mocked)
-npm run lint     # ESLint and Prettier
+npm test                 # unit and integration tests (model and GitHub are mocked)
+npm run lint             # ESLint and Prettier
 npm run typecheck
-npm run eval     # score the configured model on 13 test reports (calls the real model)
-npm run backup   # copy the database (see docs/OPERATIONS.md)
+npm run eval             # score the configured model on 13 test reports (calls the real model)
+npm run validate:llm     # check the configured model works with Tend (calls it)
+npm run validate:github  # check the token and repository (reads; --write also creates)
+npm run bench            # time the database paths with 10,000 reports
+npm run backup           # copy the database (see docs/OPERATIONS.md)
 ```
 
 CI runs lint, typecheck, tests and the build on every push to `main` and every pull request.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
+
+| Guide                                         | For                                                |
+| --------------------------------------------- | -------------------------------------------------- |
+| [CONFIGURATION.md](docs/CONFIGURATION.md)     | Every setting                                      |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md)           | Running Tend on a server, with HTTPS               |
+| [OPERATIONS.md](docs/OPERATIONS.md)           | Health check, backup, restore, upgrade, stopping   |
+| [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Error messages and what to do                      |
+| [SECURITY.md](docs/SECURITY.md)               | Threat model, protections, known limits            |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md)       | How the code fits together                         |
+| [DECISIONS.md](docs/DECISIONS.md)             | Why it is built this way                           |
+| [TESTING.md](docs/TESTING.md)                 | Tests, real-service checks, manual checks          |
+| [ACCESSIBILITY.md](docs/ACCESSIBILITY.md)     | What is in place, results, screen-reader procedure |
+| [CONTRIBUTING.md](CONTRIBUTING.md)            | How to contribute                                  |
 
 ## How this was built
 

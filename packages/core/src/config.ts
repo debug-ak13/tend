@@ -70,6 +70,8 @@ export interface TendConfig {
   githubMode: 'local' | 'github';
   targetRepo: string;
   githubToken?: string;
+  /** API address for GitHub Enterprise Server; empty means github.com. */
+  githubApiUrl?: string;
   localRepoDir: string;
   workerPollMs: number;
 }
@@ -81,6 +83,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): TendConfig {
     githubMode,
     targetRepo: env.TEND_TARGET_REPO || 'local/tend-demo-app',
     githubToken: env.TEND_GITHUB_TOKEN || undefined,
+    githubApiUrl: env.TEND_GITHUB_API_URL || undefined,
     localRepoDir: resolveFromRoot(env.TEND_LOCAL_REPO_DIR || './demo-app'),
     workerPollMs: Number(env.TEND_WORKER_POLL_MS) || 3000,
   };

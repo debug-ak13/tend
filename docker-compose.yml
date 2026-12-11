@@ -12,6 +12,7 @@ services:
   web:
     build: .
     command: ['npm', 'run', 'start', '-w', '@tend/web']
+    init: true
     ports:
       - '3000:3000'
     env_file:
@@ -37,7 +38,11 @@ services:
 
   worker:
     build: .
-    command: ['npm', 'run', 'start', '-w', '@tend/worker']
+    # Started without npm in between, and with a small init process (init: true), so
+    # SIGTERM reaches the worker and it can finish the step it is on (see docs/OPERATIONS.md).
+    command: ['node', '--import', 'tsx', 'packages/worker/src/index.ts']
+    init: true
+    stop_grace_period: 30s
     env_file:
       - path: .env
         required: false

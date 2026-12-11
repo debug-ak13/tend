@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from 'vitest';
 import { migrate } from '../src/db/database';
+import { migrations } from '../src/db/migrations';
 import {
   approveAction,
   claimApprovedAction,
@@ -47,7 +48,7 @@ describe('migrations', () => {
     const db = memoryDb();
     expect(() => migrate(db)).not.toThrow();
     const versions = db.prepare('SELECT version FROM schema_migrations').all();
-    expect(versions).toHaveLength(2);
+    expect(versions).toHaveLength(migrations.length);
   });
 });
 

@@ -3,6 +3,7 @@
 // Data access. Every function that changes state also writes an audit event, in the same
 // transaction, so the audit log cannot miss a change.
 
+import { statement } from './db/statements';
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db/database';
 import { editableFields, parsePayload } from './schemas';
@@ -47,10 +48,11 @@ export function appendAudit(
   details: object = {},
 ): AuditEvent {
   const row: AuditEvent = { id: randomUUID(), at: now(), actor, event, refId, details };
-  const next = db.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM audit_events').get() as {
+  const next = statement(db, 'SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM audit_events').get() as {
     seq: number;
   };
-  db.prepare(
+  statement(
+    db,
     'INSERT INTO audit_events (id, seq, at, actor, event, ref_id, details) VALUES (?, ?, ?, ?, ?, ?, ?)',
   ).run(row.id, next.seq, row.at, actor, event, refId, json(details));
   return row;
@@ -88,7 +90,7 @@ export function listAuditEvents(
     ).map(toAudit);
   }
   return (
-    db.prepare('SELECT * FROM audit_events ORDER BY seq DESC LIMIT ?').all(limit) as AuditRow[]
+    statement(db, 'SELECT * FROM audit_events ORDER BY seq DESC LIMIT ?').all(limit) as AuditRow[]
   ).map(toAudit);
 }
 
@@ -130,7 +132,8 @@ export function createReport(db: Db, input: NewReport): StoredReport {
   const id = randomUUID();
   const createdAt = now();
   db.transaction(() => {
-    db.prepare(
+    statement(
+      db,
       `INSERT INTO reports (id, created_at, reporter_name, reporter_contact, text, status)
        VALUES (?, ?, ?, ?, ?, 'new')`,
     ).run(id, createdAt, input.reporterName ?? null, input.reporterContact ?? null, input.text);
@@ -144,7 +147,7 @@ export function createReport(db: Db, input: NewReport): StoredReport {
 }
 
 export function getReport(db: Db, id: string): StoredReport | undefined {
-  const row = db.prepare('SELECT * FROM reports WHERE id = ?').get(id) as ReportRow | undefined;
+  const row = statement(db, 'SELECT * FROM reports WHERE id = ?').get(id) as ReportRow | undefined;
   return row ? toReport(row) : undefined;
 }
 
@@ -157,8 +160,72 @@ export function listReports(
     ? db
         .prepare('SELECT * FROM reports WHERE status = ? ORDER BY created_at DESC LIMIT ?')
         .all(opts.status, limit)
-    : db.prepare('SELECT * FROM reports ORDER BY created_at DESC LIMIT ?').all(limit);
+    : statement(db, 'SELECT * FROM reports ORDER BY created_at DESC LIMIT ?').all(limit);
   return (rows as ReportRow[]).map(toReport);
+}
+
+export interface ReportListItem extends StoredReport {
+  triage?: Triage;
+}
+
+/** Where a page of reports starts: just after (older than) this report. */
+export interface ReportCursor {
+  createdAt: string;
+  id: string;
+}
+
+/**
+ * One page of reports, newest first, each with its triage, in a single query. `next` is set
+ * when there are older reports, and is the cursor for the following page. Keyset paging
+ * (created_at, id) stays fast deep into the list and does not skip or repeat reports when
+ * new ones arrive between pages.
+ */
+export function listReportPage(
+  db: Db,
+  opts: { status?: ReportStatus; limit?: number; before?: ReportCursor } = {},
+): { items: ReportListItem[]; next?: ReportCursor } {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 500);
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (opts.status) {
+    where.push('r.status = ?');
+    params.push(opts.status);
+  }
+  if (opts.before) {
+    where.push('(r.created_at, r.id) < (?, ?)');
+    params.push(opts.before.createdAt, opts.before.id);
+  }
+  const rows = db
+    .prepare(
+      `SELECT r.*, t.report_id AS t_report_id, t.category AS t_category,
+              t.confidence AS t_confidence, t.summary AS t_summary,
+              t.duplicate_of_issue AS t_duplicate_of_issue,
+              t.missing_info_questions AS t_missing_info_questions
+       FROM reports r LEFT JOIN triages t ON t.report_id = r.id
+       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       ORDER BY r.created_at DESC, r.id DESC
+       LIMIT ?`,
+    )
+    .all(...params, limit + 1) as (ReportRow & Record<string, unknown>)[];
+  const items = rows.slice(0, limit).map((row): ReportListItem => {
+    const report: ReportListItem = toReport(row);
+    if (row.t_report_id) {
+      report.triage = {
+        reportId: row.t_report_id as string,
+        category: row.t_category as Triage['category'],
+        confidence: row.t_confidence as number,
+        summary: row.t_summary as string,
+        duplicateOfIssue: opt(row.t_duplicate_of_issue as number | null),
+        missingInfoQuestions: JSON.parse(row.t_missing_info_questions as string) as string[],
+      };
+    }
+    return report;
+  });
+  const last = items.at(-1);
+  return {
+    items,
+    next: rows.length > limit && last ? { createdAt: last.createdAt, id: last.id } : undefined,
+  };
 }
 
 /** Reports waiting for triage that have not used up their attempts. Oldest first. */
@@ -175,7 +242,8 @@ export function reportsAwaitingTriage(db: Db, limit = 5): StoredReport[] {
 
 export function recordTriageFailure(db: Db, reportId: string, error: string): void {
   db.transaction(() => {
-    db.prepare(
+    statement(
+      db,
       "UPDATE reports SET triage_attempts = triage_attempts + 1, last_error = ? WHERE id = ? AND status = 'new'",
     ).run(error.slice(0, 2000), reportId);
     const report = getReport(db, reportId);
@@ -214,7 +282,7 @@ interface TriageRow {
 }
 
 export function getTriage(db: Db, reportId: string): Triage | undefined {
-  const row = db.prepare('SELECT * FROM triages WHERE report_id = ?').get(reportId) as
+  const row = statement(db, 'SELECT * FROM triages WHERE report_id = ?').get(reportId) as
     TriageRow | undefined;
   if (!row) return undefined;
   return {
@@ -263,7 +331,8 @@ export function saveTriageResult(
       });
       return;
     }
-    db.prepare(
+    statement(
+      db,
       `INSERT INTO triages (report_id, category, confidence, summary, duplicate_of_issue,
                             missing_info_questions, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -288,7 +357,8 @@ export function saveTriageResult(
     for (const action of input.actions) {
       const payload = parsePayload(action.kind, action.payload);
       const id = randomUUID();
-      db.prepare(
+      statement(
+        db,
         `INSERT INTO proposed_actions (id, report_id, kind, payload, status, created_at)
          VALUES (?, ?, ?, ?, 'pending', ?)`,
       ).run(id, triage.reportId, action.kind, json(payload), now());
@@ -336,7 +406,7 @@ const toAction = (r: ActionRow): StoredAction => ({
 });
 
 export function getAction(db: Db, id: string): StoredAction | undefined {
-  const row = db.prepare('SELECT * FROM proposed_actions WHERE id = ?').get(id) as
+  const row = statement(db, 'SELECT * FROM proposed_actions WHERE id = ?').get(id) as
     ActionRow | undefined;
   return row ? toAction(row) : undefined;
 }
@@ -357,7 +427,58 @@ export function listActions(
   }
   const sql = `SELECT * FROM proposed_actions ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                ORDER BY created_at ASC, rowid ASC`;
-  return (db.prepare(sql).all(...args) as ActionRow[]).map(toAction);
+  return (statement(db, sql).all(...args) as ActionRow[]).map(toAction);
+}
+
+/** How many actions have this status, in total. */
+export function countActions(db: Db, status: ActionStatus): number {
+  return (
+    statement(db, 'SELECT COUNT(*) AS n FROM proposed_actions WHERE status = ?').get(status) as {
+      n: number;
+    }
+  ).n;
+}
+
+/** For each of these reports, how many of its actions have this status (missing means 0). */
+export function countActionsByReport(
+  db: Db,
+  status: ActionStatus,
+  reportIds: string[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (reportIds.length === 0) return counts;
+  const marks = reportIds.map(() => '?').join(',');
+  const rows = db
+    .prepare(
+      `SELECT report_id, COUNT(*) AS n FROM proposed_actions
+       WHERE status = ? AND report_id IN (${marks}) GROUP BY report_id`,
+    )
+    .all(status, ...reportIds) as { report_id: string; n: number }[];
+  for (const row of rows) counts.set(row.report_id, row.n);
+  return counts;
+}
+
+/** The report each of these actions belongs to. Unknown ids are left out. */
+export function reportIdsOfActions(db: Db, actionIds: string[]): Map<string, string> {
+  const result = new Map<string, string>();
+  if (actionIds.length === 0) return result;
+  const marks = actionIds.map(() => '?').join(',');
+  const rows = db
+    .prepare(`SELECT id, report_id FROM proposed_actions WHERE id IN (${marks})`)
+    .all(...actionIds) as { id: string; report_id: string }[];
+  for (const row of rows) result.set(row.id, row.report_id);
+  return result;
+}
+
+/** True when the worker has something to do: a report to triage or an approved action. */
+export function workerHasWork(db: Db): boolean {
+  const row = db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM reports WHERE status = 'new' AND triage_attempts < ?)
+           OR EXISTS (SELECT 1 FROM proposed_actions WHERE status = 'approved') AS busy`,
+    )
+    .get(MAX_TRIAGE_ATTEMPTS) as { busy: number };
+  return row.busy === 1;
 }
 
 /** The payload that will actually be used: the maintainer's edit if there is one. */
@@ -391,7 +512,10 @@ export function editAction(db: Db, id: string, changes: Record<string, unknown>,
     }
     if (changed.length === 0) return;
     const edited = parsePayload(action.kind, base);
-    db.prepare('UPDATE proposed_actions SET edited_payload = ? WHERE id = ?').run(json(edited), id);
+    statement(db, 'UPDATE proposed_actions SET edited_payload = ? WHERE id = ?').run(
+      json(edited),
+      id,
+    );
     appendAudit(db, 'maintainer', 'action.edited', id, { by, fields: changed });
   }).immediate();
   return getAction(db, id)!;
@@ -402,7 +526,8 @@ export function approveAction(db: Db, id: string, by: string): StoredAction {
     const action = requirePending(db, id);
     // Re-validate right before approval so a bad payload can never be queued.
     parsePayload(action.kind, effectivePayload(action));
-    db.prepare(
+    statement(
+      db,
       `UPDATE proposed_actions SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ?`,
     ).run(by, now(), id);
     appendAudit(db, 'maintainer', 'action.approved', id, { by, kind: action.kind });
@@ -413,7 +538,8 @@ export function approveAction(db: Db, id: string, by: string): StoredAction {
 export function rejectAction(db: Db, id: string, by: string, reason?: string): StoredAction {
   db.transaction(() => {
     const action = requirePending(db, id);
-    db.prepare(
+    statement(
+      db,
       `UPDATE proposed_actions SET status = 'rejected', decided_by = ?, decided_at = ? WHERE id = ?`,
     ).run(by, now(), id);
     appendAudit(db, 'maintainer', 'action.rejected', id, {
@@ -441,7 +567,7 @@ export function claimApprovedAction(db: Db): StoredAction | undefined {
         )
         .get() as ActionRow | undefined;
       if (!row) return undefined;
-      db.prepare('UPDATE proposed_actions SET execution_started_at = ? WHERE id = ?').run(
+      statement(db, 'UPDATE proposed_actions SET execution_started_at = ? WHERE id = ?').run(
         now(),
         row.id,
       );
@@ -475,7 +601,8 @@ export function markActionExecuted(db: Db, id: string, result: Record<string, un
   db.transaction(() => {
     const action = getAction(db, id);
     if (!action || action.status !== 'approved') throw new Error('Action is not approved.');
-    db.prepare(
+    statement(
+      db,
       `UPDATE proposed_actions SET status = 'executed', result = ?, error = NULL WHERE id = ?`,
     ).run(json(result), id);
     appendAudit(db, 'tend', 'action.executed', id, { kind: action.kind, ...result });
@@ -488,7 +615,7 @@ export function markActionFailed(db: Db, id: string, error: string) {
   db.transaction(() => {
     const action = getAction(db, id);
     if (!action || action.status !== 'approved') throw new Error('Action is not approved.');
-    db.prepare(`UPDATE proposed_actions SET status = 'failed', error = ? WHERE id = ?`).run(
+    statement(db, `UPDATE proposed_actions SET status = 'failed', error = ? WHERE id = ?`).run(
       error.slice(0, 2000),
       id,
     );
@@ -497,6 +624,45 @@ export function markActionFailed(db: Db, id: string, error: string) {
       error: error.slice(0, 500),
     });
     updateReportStatusFromActions(db, action.reportId);
+  }).immediate();
+  return getAction(db, id)!;
+}
+
+/**
+ * A maintainer asks Tend to run a failed action again, for example after a GitHub outage.
+ * The action goes back to `approved` with no start time, so the worker picks it up. Its
+ * report is reopened if it had been closed as `done`. Only `failed` actions qualify: a
+ * pending one still needs a decision, and an executed one must not run twice.
+ */
+export function retryFailedAction(db: Db, id: string, by: string): StoredAction {
+  db.transaction(() => {
+    const action = getAction(db, id);
+    if (!action) throw new Error('Action not found.');
+    if (action.status !== 'failed') {
+      throw new Error(`This action is ${action.status}; only failed actions can be retried.`);
+    }
+    const report = getReport(db, action.reportId);
+    if (report?.status === 'rejected') {
+      throw new Error('The report was rejected, so its actions cannot run.');
+    }
+    statement(
+      db,
+      `UPDATE proposed_actions
+       SET status = 'approved', execution_started_at = NULL, decided_by = ?, decided_at = ?
+       WHERE id = ?`,
+    ).run(by, now(), id);
+    appendAudit(db, 'maintainer', 'action.retry_requested', id, {
+      by,
+      kind: action.kind,
+      previousError: action.error?.slice(0, 500) ?? null,
+    });
+    if (report?.status === 'done') {
+      statement(db, `UPDATE reports SET status = 'triaged' WHERE id = ?`).run(report.id);
+      appendAudit(db, 'system', 'report.status_changed', report.id, {
+        from: 'done',
+        to: 'triaged',
+      });
+    }
   }).immediate();
   return getAction(db, id)!;
 }
@@ -514,7 +680,7 @@ export function updateReportStatusFromActions(db: Db, reportId: string): void {
   const open = actions.some((a) => a.status === 'pending' || a.status === 'approved');
   if (open) return;
   const next: ReportStatus = actions.every((a) => a.status === 'rejected') ? 'rejected' : 'done';
-  db.prepare('UPDATE reports SET status = ? WHERE id = ?').run(next, reportId);
+  statement(db, 'UPDATE reports SET status = ? WHERE id = ?').run(next, reportId);
   appendAudit(db, 'system', 'report.status_changed', reportId, { from: report.status, to: next });
 }
 
@@ -532,7 +698,8 @@ export function rejectReport(db: Db, reportId: string, by: string): void {
       )
       .all(reportId) as { id: string; kind: ActionKind }[];
     for (const action of waiting) {
-      db.prepare(
+      statement(
+        db,
         `UPDATE proposed_actions SET status = 'rejected', decided_by = ?, decided_at = ? WHERE id = ?`,
       ).run(by, now(), action.id);
       appendAudit(db, 'maintainer', 'action.rejected', action.id, {
@@ -541,7 +708,7 @@ export function rejectReport(db: Db, reportId: string, by: string): void {
         reason: 'Report rejected',
       });
     }
-    db.prepare(`UPDATE reports SET status = 'rejected' WHERE id = ?`).run(reportId);
+    statement(db, `UPDATE reports SET status = 'rejected' WHERE id = ?`).run(reportId);
     appendAudit(db, 'maintainer', 'report.status_changed', reportId, {
       by,
       from: report.status,

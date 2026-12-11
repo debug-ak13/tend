@@ -10,6 +10,7 @@ import {
   type ReplyPayload,
   type StoredAction,
 } from '@tend/core';
+import { retryAction } from '@/app/actions';
 import { itemHref } from '@/lib/links';
 import { ActionControls } from './ActionControls';
 import { DiffView } from './DiffView';
@@ -85,7 +86,7 @@ function Preview({ action }: { action: StoredAction }) {
           <div className="preview">
             <p className="preview-title">{p.title}</p>
             <MarkdownPreview text={p.body} />
-            <p className="meta" style={{ marginTop: '0.5rem' }}>
+            <p className="meta space-above-tiny">
               If Tend also creates the issue for this report, the pull request will say “Refs
               #issue”.
             </p>
@@ -123,7 +124,7 @@ function Preview({ action }: { action: StoredAction }) {
   }
 }
 
-function Outcome({ action }: { action: StoredAction }) {
+function Outcome({ action, canDecide }: { action: StoredAction; canDecide: boolean }) {
   if (action.status === 'executed') {
     const href = itemHref(action.result?.url);
     const what =
@@ -152,6 +153,26 @@ function Outcome({ action }: { action: StoredAction }) {
         <p>
           <strong>This action failed:</strong> {action.error}
         </p>
+        {canDecide && (
+          <form action={retryAction}>
+            <input type="hidden" name="actionId" value={action.id} />
+            <p className="hint" id={`retry-${action.id}-hint`}>
+              {action.kind === 'create_issue'
+                ? 'Check GitHub first: if the issue was in fact created, trying again makes a duplicate.'
+                : action.kind === 'open_draft_pr'
+                  ? 'Check GitHub first: if the pull request was in fact opened, trying again makes a duplicate. ' +
+                    'Trying again uses a new branch; a branch left by the failed attempt can be deleted.'
+                  : 'Trying again records the message as sent again.'}
+            </p>
+            <button
+              type="submit"
+              className="secondary"
+              aria-describedby={`retry-${action.id}-hint`}
+            >
+              Try again
+            </button>
+          </form>
+        )}
       </div>
     );
   }
@@ -205,7 +226,7 @@ export function ActionProposal({
         <p className="muted small">Edited by a maintainer. Showing the edited version.</p>
       )}
       <Preview action={action} />
-      <Outcome action={action} />
+      <Outcome action={action} canDecide={canDecide} />
       {action.status === 'pending' && canDecide && (
         <ActionControls
           actionId={action.id}
