@@ -149,7 +149,7 @@ function Outcome({ action, canDecide }: { action: StoredAction; canDecide: boole
   }
   if (action.status === 'failed') {
     return (
-      <div className="notice stop outcome" role="status">
+      <div className="notice stop outcome">
         <p>
           <strong>This action failed:</strong> {action.error}
         </p>
@@ -191,11 +191,7 @@ function Outcome({ action, canDecide }: { action: StoredAction; canDecide: boole
     );
   }
   if (action.status === 'approved') {
-    return (
-      <p className="muted outcome" role="status">
-        Approved. The worker is carrying it out…
-      </p>
-    );
+    return <p className="muted outcome">Approved. The worker is carrying it out…</p>;
   }
   return null;
 }
@@ -226,7 +222,12 @@ export function ActionProposal({
         <p className="muted small">Edited by a maintainer. Showing the edited version.</p>
       )}
       <Preview action={action} />
-      <Outcome action={action} canDecide={canDecide} />
+      {/* Approve and Reject remove the focused button, so the result reaches a screen reader only
+          through this region. It is on the page, empty, before the decision: a region that
+          arrives together with its text is often not announced (WCAG 4.1.3). */}
+      <div id={`outcome-${action.id}`} role="status">
+        <Outcome action={action} canDecide={canDecide} />
+      </div>
       {action.status === 'pending' && canDecide && (
         <ActionControls
           actionId={action.id}

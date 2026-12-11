@@ -8,7 +8,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { createReport, saveTriageResult, type Db } from '@tend/core';
+import { createReport, saveTriageResult, type Db, type StoredAction } from '@tend/core';
 import { memoryDb } from '../../../packages/core/test/helpers';
 
 const state = vi.hoisted(() => ({
@@ -41,6 +41,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { default: ReportPage } = await import('../app/dashboard/reports/[id]/page');
+const { ActionProposal } = await import('../components/ActionProposal');
 
 const NAME = 'Maria Papadopoulou';
 const CONTACT = 'maria.p@example.org';
@@ -136,5 +137,52 @@ describe('language of model-written text on the report page', () => {
     expect(html).toMatch(/<li>Which page was it on\?<\/li>/);
     expect(html).toMatch(/<dd>Maria Papadopoulou<\/dd>/);
     expect(html).not.toMatch(/<h1>[^<]*<span lang=/);
+  });
+});
+
+// WCAG 4.1.3 (Status messages). Approve and Reject remove the button the maintainer is on, so a
+// screen reader only hears about the result through a live region. It must already be on the
+// page, empty, while the buttons are shown: Narrator said nothing after Approve when the result
+// arrived in a region that was new itself (seen 2026-12-11, Edge 158). One region per action,
+// so a result is not announced twice.
+describe('announcing a decision to screen readers', () => {
+  const action = (status: StoredAction['status'], extra: Partial<StoredAction> = {}) =>
+    renderToStaticMarkup(
+      ActionProposal({
+        action: {
+          id: 'a1',
+          reportId: 'r1',
+          kind: 'reply_to_reporter',
+          payload: { language: 'el', to: CONTACT, text: 'Ευχαριστούμε!' },
+          status,
+          createdAt: '2026-12-11T10:00:00.000Z',
+          decidedAt: status === 'pending' ? undefined : '2026-12-11T10:05:00.000Z',
+          ...extra,
+        },
+        repo: 'local/tend-demo-app',
+        canDecide: true,
+      }),
+    );
+  const REGION = '<div id="outcome-a1" role="status">';
+
+  it('keeps an empty status region next to the buttons while the action waits', () => {
+    const html = action('pending');
+    expect(html).toContain(`${REGION}</div>`);
+    expect(html).toContain('Approve');
+  });
+
+  it.each([
+    ['approved', {}, '<p class="muted outcome">Approved. The worker is carrying it out'],
+    ['executed', {}, '<div class="notice go outcome"><p>Marked as sent'],
+    ['rejected', {}, '<p class="muted outcome">Rejected'],
+    [
+      'failed',
+      { error: 'GitHub said no' },
+      '<div class="notice stop outcome"><p><strong>This action failed:',
+    ],
+  ] as const)('puts the %s result in that region, and nowhere else', (status, extra, result) => {
+    const html = action(status, extra);
+    expect(html).toContain(REGION + result);
+    expect(html.match(/role="status"/g)).toHaveLength(1);
   });
 });

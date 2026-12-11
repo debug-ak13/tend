@@ -3,9 +3,11 @@
 Date: 2026-12-11, 15:29–15:45 +02:00. Commit: `608fe30` (`main`, equal to `github/main`).
 Machine: Windows 11, Node 26.15.0 locally (CI uses Node 22), Docker Desktop.
 
-This started as a verification pass on `608fe30`. It found one accessibility defect (§8a). At
-the owner's request it was fixed, and the fix was committed with this report as `5f9cf20` and
-pushed to `main`; CI passed on it. No configuration, branch or GitHub setting was changed.
+This started as a verification pass on `608fe30`. It found two accessibility defects. At the
+owner's request both were fixed: §8a was committed with this report as `5f9cf20` and pushed to
+`main`, where CI passed on it; §8c (no announcement after Approve or Reject) is committed with
+this report. The only settings changed were the three GitHub Apps' repository access, with the
+owner's approval (§2). No branch or Tend configuration was changed.
 
 Status words: **PASS** means verified with evidence named here. **FAIL** means a real defect or
 unmet requirement. **BLOCKED** means an outside resource is missing. **NOT TESTED** means there
@@ -141,27 +143,27 @@ None of this says how fast it runs or how good its answers are on a production s
 
 ## 7. Readiness classification
 
-| Area                             | Status         | Evidence                                                          | Remaining action                                  |
-| -------------------------------- | -------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
-| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                       | none                                              |
-| Automated tests, lint, types     | PASS           | §3                                                                | none                                              |
-| Production build                 | PASS           | §3                                                                | none                                              |
-| CI on `main`                     | PASS           | §3                                                                | none                                              |
-| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                              | none                                              |
-| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                                  | none                                              |
-| Secrets in Git                   | PASS           | gitleaks, full history                                            | none                                              |
-| Lost `.env` credentials          | PASS           | §2: no live token or key on either GitHub account or at Anthropic | none; the three GitHub Apps no longer reach Tend  |
-| GitHub security settings         | PASS           | §4                                                                | optional: Dependabot security updates             |
-| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                        | owner decides on a new tag                        |
-| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                          | a fine-grained one-repository token test          |
-| Anthropic provider               | BLOCKED        | excluded by instruction; no key                                   | owner supplies a key, runs `npm run validate:llm` |
-| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                               | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
-| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed       | `ollama` profile on a real Linux server           |
-| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right     | none                                              |
-| Human screen-reader test         | NOT TESTED     | §8b: what Narrator receives is right; nobody has listened         | a person listens (§8)                             |
-| Rollback procedure               | FAIL (docs)    | §5                                                                | write the steps (documentation only)              |
-| Monitoring and alerting          | N/A            | left to the host by design                                        | the operator adds an uptime monitor on `/health`  |
-| Production deployment            | NOT TESTED     | not deployed, by instruction                                      | a controlled pilot                                |
+| Area                             | Status         | Evidence                                                                  | Remaining action                                  |
+| -------------------------------- | -------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
+| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                               | none                                              |
+| Automated tests, lint, types     | PASS           | §3                                                                        | none                                              |
+| Production build                 | PASS           | §3                                                                        | none                                              |
+| CI on `main`                     | PASS           | §3                                                                        | none                                              |
+| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                                      | none                                              |
+| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                                          | none                                              |
+| Secrets in Git                   | PASS           | gitleaks, full history                                                    | none                                              |
+| Lost `.env` credentials          | PASS           | §2: no live token or key on either GitHub account or at Anthropic         | none; the three GitHub Apps no longer reach Tend  |
+| GitHub security settings         | PASS           | §4                                                                        | optional: Dependabot security updates             |
+| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                                | owner decides on a new tag                        |
+| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                                  | a fine-grained one-repository token test          |
+| Anthropic provider               | BLOCKED        | excluded by instruction; no key                                           | owner supplies a key, runs `npm run validate:llm` |
+| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                                       | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
+| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed               | `ollama` profile on a real Linux server           |
+| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right             | none                                              |
+| Screen-reader test (Narrator)    | PASS (machine) | §8c: Narrator run by automation; 10 of 10 steps pass after the step-8 fix | a person judges how the speech sounds             |
+| Rollback procedure               | FAIL (docs)    | §5                                                                        | write the steps (documentation only)              |
+| Monitoring and alerting          | N/A            | left to the host by design                                                | the operator adds an uptime monitor on `/health`  |
+| Production deployment            | NOT TESTED     | not deployed, by instruction                                              | a controlled pilot                                |
 
 **Answers:**
 
@@ -176,23 +178,22 @@ None of this says how fast it runs or how good its answers are on a production s
 5. **Could the lost `.env` have affected credentials?** Its contents are still unknown, but no
    live credential it could have held was found: the Anthropic organization has no API keys and
    neither `akaisis-adv` nor `debug-ak13` has a personal access token that still works (§2).
-6. **Has a human screen-reader test passed?** No. What Narrator receives was checked by
-   machine (§8b); nobody has listened.
+6. **Has a screen-reader test passed?** By machine, yes. Narrator was run by automation with its
+   speech recorded (§8c). Step 8 failed at first (nothing announced after Approve or Reject); it
+   was fixed and re-run, and now 10 of 10 checklist steps pass. Nobody has listened.
 7. **Is it ready for a controlled pilot?** Yes, with conditions: local mode first, or a
-   fine-grained token for one repository; one maintainer; a backup before each upgrade; and
-   the Narrator check done first if reporters will use screen readers.
+   fine-grained token for one repository; one maintainer; a backup before each upgrade.
 8. **Is it ready for unrestricted production use?** No. AI drafting quality is weak with the
    tested local models. There is no real-server, GPU or Anthropic run. There is no rollback
    procedure and no second maintainer account.
-9. **What remains before it can be called fully verified?** A
-   person listening with Narrator, a fine-grained token run, a Linux-server run, and optionally the GPU and
+9. **What remains before it can be called fully verified?** A person judging how the
+   speech sounds, a fine-grained token run, a Linux-server run, and optionally the GPU and
    Anthropic runs. Writing the rollback steps and a new tag are owner decisions about
    documentation and release, not development work.
 
-## 8. Narrator test (pending a person)
+## 8. Narrator test
 
-**The test stack is running** (started 2026-12-11 15:40 +02:00), so only the listening part is
-left. It leaves `C:\self\tend` and `.env` untouched:
+**The test stack is running** (started 2026-12-11 15:40 +02:00). It leaves `C:\self\tend` and `.env` untouched:
 
 - Compose project `tend-narrator`, from this checkout at `608fe30`; web `healthy` on
   <http://localhost:3000>. It uses the `qwen2.5:7b-instruct` model already in the running
@@ -207,7 +208,7 @@ left. It leaves `C:\self\tend` and `.env` untouched:
   with a code change, and a reply. So the code change (step 6) is tested on the English search
   report, and the Greek editors (step 5) on the Greek follow-up.
 
-Then follow the checklist in [TEST_EVIDENCE.md](TEST_EVIDENCE.md#narrator-check-pending).
+The checklist and its results are in [TEST_EVIDENCE.md](TEST_EVIDENCE.md#narrator-check).
 Remove the stack afterwards:
 
 ```powershell
@@ -293,16 +294,90 @@ voices' 16 kHz, 16-bit output; the ratio does not depend on it.) This shows the 
 installed and works on Tend's text. It does not show that Narrator switches to it on
 `lang="el"`: that needs Narrator running and someone listening.
 
-**Limits.** No sound was played or recorded: this checks what Narrator is given, not how the
+**Limits.** No sound was played or recorded here (§8c later did): this checks what Narrator is given, not how the
 Greek voice sounds or whether a listener can follow the page. Pronunciation, reading order as
 heard, and announcements of changes (saving, approving) still need a person. UI Automation was
 read in full on the Greek report page; afterwards Edge stopped exposing the page document to an
 outside UI Automation client, so the other pages were read from Chromium's own accessibility
 tree instead.
 
+### 8c. Narrator run by automation (17:28–17:48)
+
+Narrator was turned on and driven with real key presses in an isolated Edge window signed in to
+the test stack. For every step two records were kept, both made by Narrator, not by the page:
+
+- **Narrator's words.** Narrator's "copy last spoken phrase" command (Narrator key + Ctrl + X)
+  put the exact text it had just spoken on the clipboard.
+- **Narrator's sound.** Only Narrator's own audio was recorded, using Windows process loopback.
+  Other sound on the PC was excluded, which mattered because something else was playing. The
+  recordings were transcribed with the Windows English recognizer, which was first calibrated
+  on a known phrase.
+
+Results, step by step, are in [TEST_EVIDENCE.md](TEST_EVIDENCE.md#narrator-check): **9 PASS,
+1 FAIL** in this run. Step 8 was then fixed and passes on a re-run ("Fix and re-run" below).
+
+- **Greek voice (steps 4 and 5).** The English recognizer cannot transcribe Greek, so the voice
+  was identified by timing. Narrator's recording of the report text and of the follow-up message
+  has the same pattern of pauses as the Greek voice (Microsoft Stefanos) reading the same text:
+  for the message, 0.7, 1.8, 1.3, 2.7, 0.6, 1.8, 3.2, 3.2 and 4.5 s against 0.8, 1.9, 1.3, 2.7,
+  0.6, 1.9, 3.1, 3.2 and 4.4 s. The English voice (David) needs 77 s for the same message, where
+  Stefanos needs 20 s.
+- **Step 8 fails.** After Enter on Approve (the "Reply to the reporter" action on the English
+  report), Narrator said only "Approve disabled. Report · Tend". The page then showed "Marked as
+  sent", but nothing more was spoken in 15 s, and focus was on the page body. Reject behaves the
+  same: "Reject disabled. Report · Tend, new line". Cause, from the code: the decision buttons
+  are removed when the page updates, so focus is lost. The result is new text that is not a live
+  region (`executed` and `rejected`), or is a `role="status"` region added with its text
+  already in it (`approved`). This is WCAG 4.1.3 (status messages). The page itself works; a
+  screen-reader user has to go and look for the result.
+
+**Fix and re-run (the owner approved the fix; re-run 19:16–19:17; committed with this report).**
+
+- **Change.** In `apps/web/components/ActionProposal.tsx` each action's result now sits in a
+  `<div id="outcome-…" role="status">` that is on the page, empty, while the buttons are shown.
+  A decision fills that same element. The two inner `role="status"` attributes were removed, so
+  a result is announced once.
+- **Tests.** New tests in `apps/web/test/report-page.test.ts` check the empty region while the
+  action waits, and that the approved, executed, rejected and failed results sit directly inside
+  that one region. With the component change undone, 5 of them fail. A QA review found no
+  defect; its one finding (the tests did not prove the result was inside the region) was applied.
+- **Gates** (19:19, on the working tree): `npm run lint` and `npm run typecheck` exit 0;
+  `npm test` core 162/162 and web 43/43; `npm run build -w @tend/web` exit 0; gitleaks on the Git
+  history found no leaks (its hits on the working folder are only in the ignored `.next` build
+  output and ignored `.env` files).
+- **Re-run with Narrator.** The test stack was rebuilt with the fix (`up --build`, data kept;
+  `TEND_GITHUB_MODE` is `local`, so nothing reached GitHub). Same method as above, on the English
+  report's two pending actions:
+  - Approve on "Create a GitHub issue" (19:16): Narrator's last phrase was "Issue #5 created ·
+    approved 11 Dec, 17:16". The recording holds 8.9 s of speech, and the recognizer heard
+    "issue number five created … approved December 11" in it. **PASS.**
+  - Reject on "Open a draft pull request with a fix" (19:17): Narrator said "Rejected on 11 Dec,
+    17:17. Nothing was done." **PASS.**
+- **Still as before.** Focus falls back to the page after a decision, so the next Tab starts
+  from the top of the page. Times on the page are in the server's time zone (UTC in the
+  container), so "17:16" was 19:16 in Athens.
+- **Run notes.** After the PC had been locked, Narrator spoke nothing in Edge and was restarted
+  (Ctrl+Win+Enter). One Enter press went to Edge's own menu instead of the page; it opened the
+  menu and changed nothing. Focus was then moved into the page (F6) and checked before each
+  Enter.
+
+**Test data changed by this run** (test stack only; nothing left the machine):
+
+- The Greek report's follow-up message gained a final "." (step 7).
+- That follow-up action is now **rejected**. This was a mistake in the run: after saving, focus
+  had fallen to the page, and two Tab presses landed on Reject. The run was then changed to check
+  focus before pressing Enter.
+- The English report's "Reply to the reporter" action is approved and marked as sent (step 8).
+- In the re-run, its "Create a GitHub issue" action was approved (local issue #5) and its draft
+  pull request action rejected.
+
+**What a machine cannot settle.** How understandable the speech is, pronunciation, and whether
+the reading order is comfortable. Narrator ran with default settings, in Edge only.
+
 ## 9. Recommendation
 
-No security or functional defect remains. The one accessibility defect found (§8a) is fixed in
-`5f9cf20`. Stop development. Move to a controlled pilot once a person has listened with
-Narrator (§8). Two documentation and release items are the
+No security or functional defect remains. Of the two accessibility defects found, §8a is fixed
+in `5f9cf20`; §8c (nothing announced after Approve or Reject) was fixed at the owner's request
+and passes a Narrator re-run. Development stays stopped otherwise. A
+controlled pilot can go ahead. Two documentation and release items are the
 owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.

@@ -64,30 +64,42 @@ commit that adds this table changes only documents.
 Not run: the real GitHub API, the Anthropic provider, a Linux Docker host, a screen reader (see
 [BLOCKERS.md](BLOCKERS.md)).
 
-## Narrator check (pending)
+## Narrator check
 
-**Not performed yet. Nothing in this section is a result until a person fills it in.** What
-Narrator is given (languages, names, roles) was checked by machine on 2026-12-11: see
-[FINAL_OPERATIONAL_VERIFICATION.md §8b](FINAL_OPERATIONAL_VERIFICATION.md#8b-what-narrator-receives-checked-by-machine-16201635).
-The Greek voice (Microsoft Stefanos) is already installed. Setup:
-[FINAL_OPERATIONAL_VERIFICATION.md](FINAL_OPERATIONAL_VERIFICATION.md#8-narrator-test-pending-a-person).
+**Run by automation with Narrator on, 2026-12-11 17:28–17:48 +02:00. No person listened.**
+Each result comes from Narrator itself: after every key press, Narrator's "copy last spoken
+phrase" command (Narrator key + Ctrl + X) put its own words on the clipboard, and Narrator's
+audio alone was recorded (Windows process loopback) and transcribed by the Windows English
+recognizer. Keys went in as real key presses to the Edge window. Which voice read Greek was judged
+by timing: the recording's pattern of pauses matches the Greek voice and not the English one.
+Details and limits:
+[FINAL_OPERATIONAL_VERIFICATION.md §8c](FINAL_OPERATIONAL_VERIFICATION.md#8c-narrator-run-by-automation-17281748).
 
 Narrator on and off:
 **Ctrl+Win+Enter**. Scan mode: **Caps Lock+Space**. Stop speech: **Ctrl**.
 
-Tester: …… Date: …… Windows build (`winver`): …… Browser and version (`edge://version`): ……
+Tester: automated run (Claude Code), no listener. Date: 2026-12-11. Windows build: 26H2,
+26300.10251. Browser: Microsoft Edge 158.0.4370.61, default Narrator settings.
 
-| #   | Step                                                                                     | Expected                                                         | Result (PASS / FAIL + note) |
-| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------- |
-| 1   | Sign in at `/dashboard/login`, then open `/dashboard`                                    | page title and the "main" landmark are announced (**D** in scan) |                             |
-| 2   | In scan mode press **T**, move with **Ctrl+Alt+arrows**                                  | each cell is read with its column header                         |                             |
-| 3   | Open the Greek report (Μαρία); press **H** repeatedly                                    | report, "Tend's triage", "Proposed actions", one per action      |                             |
-| 4   | Read the report text                                                                     | spoken with the Greek voice                                      |                             |
-| 5   | On the Greek report, **Tab** (or **F**) to the follow-up "Message" and "Questions" boxes | each label is read; the Greek text uses the Greek voice          |                             |
-| 6   | Open the English search report (agora); read the proposed code change                    | read line by line, not as a data table with a caption            |                             |
-| 7   | Open "Edit before approving", change the text, save                                      | the save confirmation is announced                               |                             |
-| 8   | Approve an action                                                                        | the new status is announced                                      |                             |
-| 9   | Throughout: every focused control                                                        | its name and role are read, e.g. "Approve, button"               |                             |
-| 10  | Throughout: look at the screen                                                           | a visible 3 px focus outline on every focused control            |                             |
+| #   | Step                                                                                     | Expected                                                         | Result (PASS / FAIL + note)                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Sign in at `/dashboard/login`, then open `/dashboard`                                    | page title and the "main" landmark are announced (**D** in scan) | PASS: "Reports · Tend has finished loading"; **D** reached "main landmark"                                                                          |
+| 2   | In scan mode press **T**, move with **Ctrl+Alt+arrows**                                  | each cell is read with its column header                         | PASS: "Reports, newest first, table, … 5 by 5"; "Triaged, Column Status, Column 4 of 5". Moving down a column says the row only, Narrator's default |
+| 3   | Open the Greek report (Μαρία); press **H** repeatedly                                    | report, "Tend's triage", "Proposed actions", one per action      | PASS: "Report: Η σειρά …, heading level 1", "What the reporter wrote", "Tend's triage", "Proposed actions" (level 2), the action (level 3)          |
+| 4   | Read the report text                                                                     | spoken with the Greek voice                                      | PASS by timing: the Greek text took 16.3 s with the Greek voice's pause pattern; the English voice needs 49.6 s for it                              |
+| 5   | On the Greek report, **Tab** (or **F**) to the follow-up "Message" and "Questions" boxes | each label is read; the Greek text uses the Greek voice          | PASS: "Message, edit, …" and "Questions (one per line, for the record), edit, …"; the message matched the Greek voice's pauses to 0.1 s             |
+| 6   | Open the English search report (agora); read the proposed code change                    | read line by line, not as a data table with a caption            | PASS: **T** says "No next table"; "Code change for …, region landmark", then each line, with "removed" and "added"                                  |
+| 7   | Open "Edit before approving", change the text, save                                      | the save confirmation is announced                               | PASS: "Saving… disabled", then "Saved."                                                                                                             |
+| 8   | Approve an action                                                                        | the new status is announced                                      | **PASS after the fix** (19:16): "Issue #5 created · approved 11 Dec, 17:16" was spoken; Reject: "Rejected on … Nothing was done." First run: FAIL   |
+| 9   | Throughout: every focused control                                                        | its name and role are read, e.g. "Approve, button"               | PASS: every Tab stop was read with name and role, e.g. "Approve, button", "Edit before approving, disclosure triangle, collapsed"                   |
+| 10  | Throughout: look at the screen                                                           | a visible 3 px focus outline on every focused control            | PASS: screenshot of the focused Approve button shows the 3 px ring; all 16 controls measured `3px solid`                                            |
 
-Problems found: ……
+Problems found: step 8, in the first run (17:47). After **Approve** or **Reject** was pressed,
+the button the user was on disappeared and focus fell back to the page, so Narrator said nothing
+about the result. Fixed by keeping an empty status region next to the buttons; re-run with
+Narrator at 19:16–19:17 on two other actions, and both results were spoken (details in §8c).
+Focus still falls back to the page after a decision, so the next Tab starts from the top.
+
+Still needs a person: how understandable the Greek and English speech is to a listener, and
+whether the reading order is comfortable. A machine confirmed what was said and which voice said
+it; it cannot judge how it sounds.
