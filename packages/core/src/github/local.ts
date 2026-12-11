@@ -6,6 +6,7 @@
 // - Existing issues are seeded from `seed-issues.json` in that folder.
 // No network calls are made.
 
+import { statement } from '../db/statements';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Db } from '../db/database';
@@ -28,14 +29,15 @@ export class LocalGitHubClient implements GitHubClient {
   ) {}
 
   private seedIfEmpty(): void {
-    const count = this.db.prepare('SELECT COUNT(*) AS n FROM local_github_items').get() as {
+    const count = statement(this.db, 'SELECT COUNT(*) AS n FROM local_github_items').get() as {
       n: number;
     };
     if (count.n > 0) return;
     const file = path.join(this.repoDir, 'seed-issues.json');
     if (!fs.existsSync(file)) return;
     const seeds = JSON.parse(fs.readFileSync(file, 'utf8')) as SeedIssue[];
-    const insert = this.db.prepare(
+    const insert = statement(
+      this.db,
       `INSERT INTO local_github_items (type, title, body, labels, created_at)
        VALUES ('issue', ?, ?, ?, ?)`,
     );
@@ -72,7 +74,9 @@ export class LocalGitHubClient implements GitHubClient {
 
   private branchExists(name: string): boolean {
     if (name === DEFAULT_BRANCH) return true;
-    return Boolean(this.db.prepare('SELECT 1 FROM local_github_branches WHERE name = ?').get(name));
+    return Boolean(
+      statement(this.db, 'SELECT 1 FROM local_github_branches WHERE name = ?').get(name),
+    );
   }
 
   async listFiles(ref: string): Promise<string[]> {
@@ -148,7 +152,8 @@ export class LocalGitHubClient implements GitHubClient {
     }
     if (!this.branchExists(input.branch))
       throw new Error(`Branch "${input.branch}" does not exist.`);
-    const upsert = this.db.prepare(
+    const upsert = statement(
+      this.db,
       `INSERT INTO local_github_files (branch, path, content, commit_message, updated_at)
        VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (branch, path) DO UPDATE SET content = excluded.content,
@@ -194,7 +199,7 @@ export interface LocalGitHubItem {
 
 /** For the dashboard: everything in the local stand-in, newest first. */
 export function listLocalGitHubItems(db: Db): LocalGitHubItem[] {
-  const rows = db.prepare('SELECT * FROM local_github_items ORDER BY number DESC').all() as {
+  const rows = statement(db, 'SELECT * FROM local_github_items ORDER BY number DESC').all() as {
     number: number;
     type: 'issue' | 'pull';
     title: string;

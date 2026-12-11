@@ -24,7 +24,8 @@
     "restore": "tsx scripts/restore.ts",
     "eval": "tsx --env-file-if-exists=.env eval/run.ts",
     "validate:github": "tsx scripts/validate-github.ts",
-    "validate:llm": "tsx scripts/validate-llm.ts"
+    "validate:llm": "tsx scripts/validate-llm.ts",
+    "bench": "tsx scripts/bench.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

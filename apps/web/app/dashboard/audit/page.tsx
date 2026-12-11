@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { listActions, listAuditEvents } from '@tend/core';
+import { listActions, listAuditEvents, reportIdsOfActions } from '@tend/core';
 import { DashboardHeader } from '@/components/DashboardHeader';
 import { Time } from '@/components/Time';
 import { viewer } from '@/lib/auth';
@@ -20,13 +20,14 @@ export default async function AuditPage({
   const [db, config] = [await getDb(), await getConfig()];
   const { ref } = await searchParams;
 
-  // Map action ids to their report, so every event links to the report it belongs to.
-  const actions = listActions(db);
-  const reportOf = new Map(actions.map((a) => [a.id, a.reportId]));
-  const refIds = ref
-    ? [ref, ...actions.filter((a) => a.reportId === ref).map((a) => a.id)]
-    : undefined;
+  // With a report filter, include the events of that report's actions too.
+  const refIds = ref ? [ref, ...listActions(db, { reportId: ref }).map((a) => a.id)] : undefined;
   const events = listAuditEvents(db, { refIds, limit: 500 });
+  // Map the action ids shown to their report, so every event links to the report it belongs to.
+  const reportOf = reportIdsOfActions(
+    db,
+    events.map((e) => e.refId),
+  );
 
   return (
     <>
@@ -71,7 +72,13 @@ export default async function AuditPage({
                         <code>{event.event}</code>
                       </td>
                       <td data-label="Report">
-                        <Link href={`/dashboard/reports/${reportId}`}>{reportId.slice(0, 8)}</Link>
+                        {event.event.startsWith('session.') ? (
+                          <span className="muted">Sign-in</span>
+                        ) : (
+                          <Link href={`/dashboard/reports/${reportId}`}>
+                            {reportId.slice(0, 8)}
+                          </Link>
+                        )}
                       </td>
                       <td className="details">{JSON.stringify(event.details)}</td>
                     </tr>
