@@ -1,9 +1,11 @@
 # Final completion report
 
 Date: 2026-12-11. Branch `completion/phases-0-12`, cut from `main` at `4d33fdd` (tag
-`v0.1.0-rc.1`). At the owner's request the branch was pushed at `093480b` and opened as
-[pull request #1](https://github.com/debug-ak13/tend/pull/1); the finalization commit described
-in §16 is local only. **Nothing was merged or deployed, and `main` is unchanged.** The evidence
+`v0.1.0-rc.1`). The branch is [pull request #1](https://github.com/debug-ak13/tend/pull/1). The
+release-acceptance work (§17, and [FINALIZATION/](FINALIZATION/)) authorised a squash merge
+once every gate passed; whether it happened is recorded in
+[FINALIZATION/FINAL-HANDOVER.md](FINALIZATION/FINAL-HANDOVER.md) and on GitHub. **Nothing was
+deployed.** The evidence
 for each requirement is in [MASTER-ROADMAP.md](MASTER-ROADMAP.md). This report summarises it and
 does not repeat it.
 
@@ -16,15 +18,15 @@ command that passed on this branch. The last two gaps were closed in the finaliz
   gets the visitor role.
 - R34: both CI workflows passed on GitHub's `ubuntu-latest` for pull request #1.
 
-Of the five external validations, one passed and one passed in part:
+Of the five external validations, two passed:
 
-| Check              | State                                                         | Still needs                   |
-| ------------------ | ------------------------------------------------------------- | ----------------------------- |
-| X1 Real GitHub API | Read-only steps passed against api.github.com; writes not run | A disposable test repository  |
-| X2 Real Anthropic  | Not run                                                       | A paid key                    |
-| X3 7B on a GPU     | Not run; a CPU run exists (13 cases)                          | A GPU                         |
-| X4 Native Linux    | **Passed** (Docker workflow on `ubuntu-latest`)               | —                             |
-| X5 Screen reader   | Not run                                                       | A person with a screen reader |
+| Check              | State                                                                             | Still needs                   |
+| ------------------ | --------------------------------------------------------------------------------- | ----------------------------- |
+| X1 Real GitHub API | **Passed**: read and write, 10/10, on a throwaway repository (owner's `gh` login) | —                             |
+| X2 Real Anthropic  | Not run: no key. An invalid-key call failed fast with 401, as designed            | An API key                    |
+| X3 7B on a GPU     | Not run: no NVIDIA GPU. A CPU run exists (13 cases)                               | An NVIDIA GPU                 |
+| X4 Native Linux    | **Passed** (Docker workflow on `ubuntu-latest`)                                   | —                             |
+| X5 Screen reader   | Not run                                                                           | A person with a screen reader |
 
 Main results:
 
@@ -40,7 +42,7 @@ Main results:
 | ---------------------- | ------------------------------------------ |
 | Implementation         | 40 of 40 requirements (100 %)              |
 | Automated verification | 40 of 40 (100 %)                           |
-| External validation    | 1 of 5 (20 %); X1 read part passed         |
+| External validation    | 2 of 5 (40 %): X1 and X4                   |
 | Production deployment  | 0 %: prepared, not deployed (out of scope) |
 
 ## 2. Baseline
@@ -219,23 +221,22 @@ page.
 
 ## 11. External blockers
 
-| #   | Blocked            | Procedure                                                                                                                                                                                                                                                        |
-| --- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| X1  | GitHub writes      | Create a throwaway public repository, a fine-grained token for it only (Issues, Contents, Pull requests: read and write), then `TEND_GITHUB_TOKEN=… TEND_TARGET_REPO=owner/name npm run validate:github -- --write`. Delete the repository and token afterwards. |
-| X2  | Real Anthropic API | `TEND_LLM_PROVIDER=anthropic TEND_LLM_API_KEY=… TEND_LLM_MODEL=… npm run validate:llm` (three short calls)                                                                                                                                                       |
-| X3  | 7B on a GPU        | `scripts/eval-gpu.sh` on a machine with an NVIDIA GPU; add the result to EVALUATION.md                                                                                                                                                                           |
-| X5  | Screen reader      | The 15-minute procedure in [ACCESSIBILITY.md](../ACCESSIBILITY.md), with NVDA or VoiceOver                                                                                                                                                                       |
+| #   | Blocked            | Procedure                                                                                                  |
+| --- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| X2  | Real Anthropic API | `TEND_LLM_PROVIDER=anthropic TEND_LLM_API_KEY=… TEND_LLM_MODEL=… npm run validate:llm` (three short calls) |
+| X3  | 7B on a GPU        | `scripts/eval-gpu.sh` on a machine with an NVIDIA GPU; add the result to EVALUATION.md                     |
+| X5  | Screen reader      | The 15-minute procedure in [ACCESSIBILITY.md](../ACCESSIBILITY.md), with NVDA or VoiceOver                 |
 
-X4 is done. The `ollama` profile on Linux is still unrun (BLOCKERS B4).
+X1 and X4 are done. Not yet checked: a fine-grained one-repository token (X1), and the `ollama`
+profile on Linux (BLOCKERS B4).
 
 Causes and owners are in [execution/BLOCKERS.md](../execution/BLOCKERS.md).
 
 ## 12. Remaining actions
 
 - **Owner decisions:**
-  - review and merge pull request #1 (squash-merging also removes the non-building commit, §16);
-  - turn on GitHub's private vulnerability reporting (it was off on 2026-12-11; SECURITY.md
-    points to it);
+  - rotate any credential the lost `.env` held, if it held one (§17);
+  - delete the archived throwaway repository `debug-ak13/tend-write-validation`;
   - decide whether to trade the sign-in lockout for weaker guessing protection.
 - **Follow-ups:**
   - a multi-stage Docker image;
@@ -248,28 +249,26 @@ Causes and owners are in [execution/BLOCKERS.md](../execution/BLOCKERS.md).
 | ---------------------- | ---------- |
 | Implementation         | 100 %      |
 | Automated verification | 100 %      |
-| External validation    | 20 %       |
+| External validation    | 40 %       |
 | Production deployment  | 0 %        |
 
 These are not combined into one number on purpose: each answers a different question.
 
 ## 14. Exact git state
 
-See the session's closing report for the final commit hash, which this file cannot contain.
+This file cannot contain its own commit hash or the merge result; see
+[FINALIZATION/FINAL-HANDOVER.md](FINALIZATION/FINAL-HANDOVER.md) and the closing report.
 
-- Branch: `completion/phases-0-12`, 15 commits on top of `4d33fdd`. The first 14 (to
-  `093480b`) are on GitHub as pull request #1; the 15th, the finalization, is local only.
+- Branch: `completion/phases-0-12`, on GitHub as pull request #1, based on `4d33fdd`.
 - Local checkpoint: branch `checkpoint/pre-finalization` at `093480b`.
-- `main` (local and GitHub) is unchanged at `4d33fdd`.
 - Git identity on every commit: "Alexandros Kaisis" `<change-me@example.invalid>`, as instructed.
 
 ## 15. Next steps
 
-1. Push the finalization commit to pull request #1 (CI runs again), review, and squash-merge.
-2. Create a throwaway repository and a fine-grained token, then run `validate:github --write` (X1).
-3. If wanted, run `validate:llm` with an Anthropic key (X2), and `eval-gpu.sh` on a GPU (X3).
-4. A 15-minute screen-reader pass (X5).
-5. Turn on private vulnerability reporting, and decide on the `.env` follow-ups in §16.
+1. Run `validate:llm` with an Anthropic key (X2), and `eval-gpu.sh` on an NVIDIA GPU (X3).
+2. A 15-minute screen-reader pass (X5).
+3. The `.env` follow-ups in §17, and deleting the throwaway repository.
+4. Create `tend-demo-app` and a fine-grained token for the demo.
 
 ## 16. Finalization (2026-12-11, after the pull request was opened)
 
@@ -325,3 +324,20 @@ one-commit gap that every later commit fixes. Recommended instead: squash-merge 
 
 **Checks after the finalization:** see the commit message of the finalization commit for the
 exact gate results on that tree.
+
+## 17. Release acceptance (2026-12-11)
+
+Each phase has its own record in [FINALIZATION/](FINALIZATION/); the summary is in
+[FINAL-ACCEPTANCE.md](FINALIZATION/FINAL-ACCEPTANCE.md).
+
+- State at the start, review, CI: [PHASE-00](FINALIZATION/PHASE-00-STATE.md),
+  [PHASE-01](FINALIZATION/PHASE-01-REVIEW.md), [PHASE-02](FINALIZATION/PHASE-02-CI.md).
+- The `.env` incident, fully assessed: [PHASE-03](FINALIZATION/PHASE-03-SECURITY-INCIDENT.md).
+  This supersedes the shorter assessment in §16.
+- Private vulnerability reporting **enabled**: [PHASE-04](FINALIZATION/PHASE-04-GITHUB-SECURITY.md).
+- GitHub write validation **passed**; Anthropic blocked by the lack of a key:
+  [PHASE-05](FINALIZATION/PHASE-05-API-VALIDATION.md).
+- GPU: no NVIDIA GPU; `scripts/eval-gpu.sh` fixed (shellcheck warning, clean failure without a
+  GPU): [PHASE-06](FINALIZATION/PHASE-06-GPU.md).
+- Accessibility tree, errors, focus and keyboard checked; no screen reader heard:
+  [PHASE-07](FINALIZATION/PHASE-07-ACCESSIBILITY.md).

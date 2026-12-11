@@ -170,10 +170,9 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
 
 - The Anthropic provider against the real API. It is tested against its documented request
   and response formats only. `npm run validate:llm` with an Anthropic key is the check.
-- Writing to the real GitHub API (no test repository or token for it yet). The client is tested
-  against a fake API and a local simulator, and the read-only `validate:github` steps passed
-  against api.github.com on 2026-12-11. `npm run validate:github -- --write` on a test
-  repository is the remaining check.
+- A fine-grained, one-repository GitHub token. The client itself passed
+  `npm run validate:github -- --write` against api.github.com on 2026-12-11, using the owner's
+  broader `gh` login on a throwaway repository.
 - A 7B model on a GPU. The 7B model was evaluated on a CPU only (13 cases, 2026-12-11): category
   and language were right in 13 of 13 cases, but it found 1 of 4 duplicates and over-asks
   follow-up questions. `scripts/eval-gpu.sh` runs the evaluation on a GPU.

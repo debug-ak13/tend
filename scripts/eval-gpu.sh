@@ -20,8 +20,14 @@ if ! docker info --format '{{json .Runtimes}}' | grep -q nvidia; then
 fi
 
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" --gpus all -p "127.0.0.1:$PORT:11434" \
-  -v tend-eval-ollama:/root/.ollama ollama/ollama >/dev/null
+# Docker Desktop lists the nvidia runtime even on machines without an NVIDIA GPU, so the
+# check above is not enough: starting the container is the real test.
+if ! docker run -d --name "$NAME" --gpus all -p "127.0.0.1:$PORT:11434" \
+  -v tend-eval-ollama:/root/.ollama ollama/ollama >/dev/null; then
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  echo "Docker could not give the container a GPU (error above). This needs an NVIDIA GPU." >&2
+  exit 2
+fi
 echo "Waiting for Ollama on port $PORT..."
 until curl -fs "http://127.0.0.1:$PORT/api/tags" >/dev/null; do sleep 1; done
 
@@ -43,5 +49,5 @@ docker exec "$NAME" nvidia-smi --query-gpu=name,memory.total --format=csv,nohead
 TEND_LLM_PROVIDER=openai-compatible \
 TEND_LLM_BASE_URL="http://127.0.0.1:$PORT/v1" \
 TEND_LLM_MODEL="$MODEL" \
-TEND_LLM_API_KEY= \
+TEND_LLM_API_KEY='' \
   npm run eval
