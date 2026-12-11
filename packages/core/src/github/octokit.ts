@@ -29,6 +29,12 @@ export function checkRequest(
   const method = options.method.toUpperCase();
   const url = options.url;
 
+  // 0. An absolute URL must point at the configured API server: the token is sent with it.
+  const base = String(options.baseUrl ?? 'https://api.github.com').replace(/\/+$/, '');
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith(`${base}/`)) {
+    throw new GitHubGuardError('Blocked: request to a server other than the GitHub API.');
+  }
+
   // 1. Only the configured repository. Every repository route uses {owner}/{repo}.
   if (url.includes('{owner}') || url.includes('{repo}')) {
     if (
@@ -40,7 +46,19 @@ export function checkRequest(
       );
     }
   } else if (/\/repos\//.test(url)) {
-    throw new GitHubGuardError('Blocked: repository request without owner/repo parameters.');
+    // Follow-up pages of a list come as a complete URL (from GitHub's Link header) instead
+    // of a {owner}/{repo} template. Allow those for reads of the configured repository only.
+    const path = url.startsWith(`${base}/`) ? url.slice(base.length) : url;
+    const match = /^\/repos\/([^/]+)\/([^/?#]+)(?:[/?#]|$)/.exec(path);
+    // `..`, `.` or encoded dots could make the URL point somewhere else once normalised.
+    const sameRepo =
+      !/(^|\/)\.{1,2}(\/|$|\?)|%2e|%2f|\/\//i.test(path) &&
+      match &&
+      decodeURIComponent(match[1]!).toLowerCase() === owner!.toLowerCase() &&
+      decodeURIComponent(match[2]!).toLowerCase() === name!.toLowerCase();
+    if (!sameRepo || method !== 'GET') {
+      throw new GitHubGuardError('Blocked: repository request without owner/repo parameters.');
+    }
   }
   if (method === 'GET') return;
 
@@ -98,6 +116,49 @@ export function restoreLineEndings(original: string | null, content: string): st
   return content.replace(/\n/g, '\r\n');
 }
 
+/** Most open issues Tend reads for the duplicate check (10 pages of 100). */
+export const MAX_OPEN_ISSUES = 1000;
+/** Longest wait for a rate limit to reset before Tend gives up on a request. */
+export const MAX_RATE_LIMIT_WAIT_MS = 60_000;
+
+export interface ResilienceOptions {
+  /** Time limit for each HTTP request. Default 30 s. */
+  timeoutMs?: number;
+  /** Extra attempts for reads that failed with a server error or a dropped connection. */
+  maxRetries?: number;
+  /** First back-off delay for those retries; it doubles each time. Default 1000 ms. */
+  retryBaseMs?: number;
+  /** Replaced in tests so they do not wait. */
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+interface HttpFailure {
+  status?: number;
+  response?: { headers?: Record<string, string | undefined> };
+}
+
+/**
+ * How long to wait before retrying a request GitHub refused for rate limits, or undefined if
+ * the failure is not a rate limit. GitHub answers 429, or 403 with `retry-after` or with
+ * `x-ratelimit-remaining: 0`. Exported for tests.
+ */
+export function rateLimitWaitMs(err: HttpFailure, now: number): number | undefined {
+  const headers = err.response?.headers ?? {};
+  const limited =
+    err.status === 429 ||
+    (err.status === 403 &&
+      (headers['retry-after'] !== undefined || headers['x-ratelimit-remaining'] === '0'));
+  if (!limited) return undefined;
+  const retryAfter = Number(headers['retry-after']);
+  if (Number.isFinite(retryAfter) && retryAfter >= 0) return retryAfter * 1000;
+  const reset = Number(headers['x-ratelimit-reset']);
+  if (Number.isFinite(reset) && reset > 0) return Math.max(0, reset * 1000 - now);
+  return 60_000; // GitHub's advice for secondary limits without a header: wait a minute
+}
+
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export class OctokitGitHubClient implements GitHubClient {
   private readonly owner: string;
   private readonly name: string;
@@ -108,12 +169,68 @@ export class OctokitGitHubClient implements GitHubClient {
     readonly repo: string,
     token: string,
     octokitOptions: ConstructorParameters<typeof Octokit>[0] = {},
+    resilience: ResilienceOptions = {},
   ) {
     assertRepoName(repo);
     [this.owner, this.name] = repo.split('/') as [string, string];
-    this.octokit = new Octokit({ auth: token, userAgent: 'tend', ...octokitOptions });
-    this.octokit.hook.before('request', (options) => {
+    const {
+      timeoutMs = 30_000,
+      maxRetries = 2,
+      retryBaseMs = 1000,
+      sleep = realSleep,
+      now = Date.now,
+    } = resilience;
+
+    // Every request gets a time limit, on top of any signal Octokit passes in.
+    const baseFetch: typeof fetch = octokitOptions.request?.fetch ?? fetch;
+    const timedFetch = ((input: string | URL | Request, init: RequestInit = {}) =>
+      baseFetch(input, {
+        ...init,
+        signal: init.signal
+          ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
+          : AbortSignal.timeout(timeoutMs),
+      })) as typeof fetch;
+
+    this.octokit = new Octokit({
+      auth: token,
+      userAgent: 'tend',
+      ...octokitOptions,
+      request: { ...octokitOptions.request, fetch: timedFetch },
+    });
+
+    this.octokit.hook.wrap('request', async (request, options) => {
+      // The safety check runs before anything is sent, and once per call.
       checkRequest(options as unknown as RequestOptions, this.repo, this.defaultBranch);
+      const isRead = options.method.toUpperCase() === 'GET';
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await request(options);
+        } catch (err) {
+          const failure = err as HttpFailure;
+          // A rate-limited request was refused, not carried out, so it is safe to send again,
+          // writes included, but only if the wait is short.
+          const wait = rateLimitWaitMs(failure, now());
+          if (wait !== undefined) {
+            if (wait > MAX_RATE_LIMIT_WAIT_MS || attempt >= maxRetries) {
+              throw new Error(
+                `GitHub's rate limit was reached; it resets in about ${Math.ceil(wait / 60_000)} minute(s). ` +
+                  'Nothing was changed by this request. Try again later.',
+                { cause: err },
+              );
+            }
+            await sleep(wait);
+            continue;
+          }
+          // Server errors and dropped connections: retry reads only. A write may have been
+          // carried out before the error, and sending it again could create a duplicate.
+          const serverSide = failure.status === undefined || failure.status >= 500;
+          if (isRead && serverSide && attempt < maxRetries) {
+            await sleep(retryBaseMs * 2 ** attempt);
+            continue;
+          }
+          throw err;
+        }
+      }
     });
   }
 
@@ -129,20 +246,26 @@ export class OctokitGitHubClient implements GitHubClient {
     return this.defaultBranch;
   }
 
+  /** Open issues, newest first, across pages, up to MAX_OPEN_ISSUES. Pull requests are skipped. */
   async listOpenIssues(): Promise<IssueSummary[]> {
-    const { data } = await this.octokit.rest.issues.listForRepo({
-      ...this.base,
-      state: 'open',
-      per_page: 100,
-    });
-    return data
-      .filter((issue) => !issue.pull_request)
-      .map((issue) => ({
-        number: issue.number,
-        title: issue.title,
-        body: issue.body ?? '',
-        url: issue.html_url,
-      }));
+    const issues: IssueSummary[] = [];
+    let seen = 0;
+    for await (const { data } of this.octokit.paginate.iterator(
+      this.octokit.rest.issues.listForRepo,
+      { ...this.base, state: 'open', per_page: 100 },
+    )) {
+      for (const issue of data) {
+        if (seen++ >= MAX_OPEN_ISSUES) return issues;
+        if (issue.pull_request) continue;
+        issues.push({
+          number: issue.number,
+          title: issue.title,
+          body: issue.body ?? '',
+          url: issue.html_url,
+        });
+      }
+    }
+    return issues;
   }
 
   async listFiles(ref: string): Promise<string[]> {

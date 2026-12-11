@@ -30,7 +30,11 @@ export function createGitHubClient(db: Db, config: TendConfig): GitHubClient {
       throw new Error('TEND_GITHUB_MODE=github needs TEND_TARGET_REPO (owner/name) to be set.');
     }
     return new GuardedGitHubClient(
-      new OctokitGitHubClient(config.targetRepo, config.githubToken),
+      new OctokitGitHubClient(
+        config.targetRepo,
+        config.githubToken,
+        config.githubApiUrl ? { baseUrl: config.githubApiUrl } : {},
+      ),
       config.targetRepo,
     );
   }
