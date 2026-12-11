@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # Production overlay: HTTPS through Caddy, the web app no longer published directly.
-# Prepared and checked with `docker compose config`; not deployed anywhere yet.
+# Prepared and checked with `docker compose config` (Compose 5.7.1); not deployed anywhere yet.
+# Needs Docker Compose 2.24.4 or later for `!reset`.
 #
 #   TEND_DOMAIN=tend.example.org docker compose \
 #     -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
@@ -15,11 +16,6 @@ services:
     environment:
       # Caddy sets X-Forwarded-For, so rate limits can apply per client.
       TEND_TRUST_PROXY: 'true'
-
-  worker:
-    # The bundled Ollama service is reachable by name; drop this if the model runs elsewhere.
-    environment:
-      TEND_LLM_BASE_URL: ${TEND_LLM_BASE_URL:-http://ollama:11434/v1}
 
   caddy:
     image: caddy:2

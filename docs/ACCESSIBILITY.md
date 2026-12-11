@@ -14,19 +14,19 @@ phone or using a screen reader, and maintainers. The target is WCAG 2.2 level AA
   screen readers.
 - Status changes on the dashboard are announced through a polite live region.
 - Focus is shown with a 3 px outline. Colour contrast passed Lighthouse's check on every page
-  below. Text uses the system font: body text is 17 px, small print about 15 px.
+  below. Text uses the system font: body text is 17 px. Secondary text is smaller: from 13.6 px (the audit log's details column) to 16.2 px for hints, notes and labels. This is below the usual 16 px for body text; it is kept for secondary information only, and it is a known point to review.
 - Tables have captions and column headers. On narrow screens each cell shows its column name.
 
 ## Automated checks (2026-12-11)
 
 Lighthouse (through Chrome DevTools), on the production build in Docker:
 
-| Page                      | Mode                                                 | Accessibility | Best practices | Failed audits                                                  |
-| ------------------------- | ---------------------------------------------------- | ------------- | -------------- | -------------------------------------------------------------- |
-| `/report`                 | navigation, mobile                                   | 100           | 96             | A missing `favicon.ico` (404). Fixed: the app now has an icon. |
-| `/dashboard/login`        | snapshot, desktop                                    | 100           | 100            | none                                                           |
-| `/dashboard`              | snapshot, desktop, signed in                         | 100           | 100            | none                                                           |
-| `/dashboard/reports/[id]` | snapshot, desktop, signed in, with a proposed action | 100           | 100            | none                                                           |
+| Page                      | Mode                                                 | Accessibility | Best practices | Failed audits                                                                                                       |
+| ------------------------- | ---------------------------------------------------- | ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `/report`                 | navigation, mobile                                   | 100           | 96             | A missing `favicon.ico` (404). Fixed with an app icon; after rebuilding, 100 in every category and 0 failed audits. |
+| `/dashboard/login`        | snapshot, desktop                                    | 100           | 100            | none                                                                                                                |
+| `/dashboard`              | snapshot, desktop, signed in                         | 100           | 100            | none                                                                                                                |
+| `/dashboard/reports/[id]` | snapshot, desktop, signed in, with a proposed action | 100           | 100            | none                                                                                                                |
 
 A Lighthouse score of 100 means no automated rule failed. Automated rules find only some of
 the problems that exist; they do not replace the manual check below.

@@ -2,7 +2,7 @@
 
 Status: **prepared, not deployed.**
 
-- The files in `deploy/` were checked with `docker compose config`.
+- The files in `deploy/` were checked with `docker compose config` (Docker Compose 5.7.1).
 - The same images ran on Docker Desktop (Linux containers) on 2026-12-11.
 - No public server has run them yet.
 
@@ -11,11 +11,11 @@ server that other people reach over the internet.
 
 ## What you need
 
-- **A Linux server with Docker and Compose.** Idle, the containers use about 130 MiB (web) and
+- **A Linux server with Docker and Compose 2.24.4 or later** (the overlay uses `!reset`). Idle, the containers use about 130 MiB (web) and
   40 MiB (worker). The image is 1.4 GB.
 - **A model.**
-  - **A local model** needs much more than Tend does. The `qwen2.5:7b-instruct` download is 4.7 GB,
-    and it needs at least that much free memory. On a CPU, one report takes minutes; see [EVALUATION.md](EVALUATION.md).
+  - **A local model** needs much more than Tend does. The `qwen2.5:7b-instruct` download is 4.7 GB;
+    loaded by Ollama on the build machine, it took 5.1 GB (`/api/ps`). On a CPU, one report takes minutes; see [EVALUATION.md](EVALUATION.md).
   - **A hosted, OpenAI-compatible endpoint, or Anthropic**, needs only its API key.
 - **A domain name** pointing at the server, with ports 80 and 443 open.
 - **A GitHub token**, only if Tend should act on a real repository. See
@@ -38,7 +38,8 @@ server that other people reach over the internet.
      -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
    ```
 
-   For a model in Docker too, add `--profile ollama`, then
+   For a model in Docker too, add `--profile ollama`, set
+   `TEND_LLM_BASE_URL=http://ollama:11434/v1` in `.env`, then run
    `docker compose exec ollama ollama pull qwen2.5:7b-instruct`.
 
    The overlay does three things:
@@ -58,7 +59,7 @@ nginx, Traefik or a hosting platform work too, if the proxy does all of these:
 
 - terminates TLS;
 - passes the `Host` header unchanged. Next.js compares it with `Origin` on every server action;
-- appends the client address to `X-Forwarded-For`. Tend reads the right-most entry;
+- puts the client address last in `X-Forwarded-For`, appending it or replacing the header (Caddy replaces it for clients it does not trust). Tend reads the right-most entry;
 - sets `Strict-Transport-Security` if you want it.
 
 Set `TEND_TRUST_PROXY=true` only when such a proxy is the sole way in.

@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   db: undefined as unknown as Db,
   cookie: undefined as string | undefined,
   cookieOptions: undefined as Record<string, unknown> | undefined,
+  origin: undefined as string | undefined,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -41,7 +42,7 @@ vi.mock('next/headers', () => ({
       state.cookie = undefined;
     },
   }),
-  headers: async () => new Headers(),
+  headers: async () => new Headers(state.origin ? { origin: state.origin } : {}),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
@@ -264,6 +265,19 @@ describe('signing in and out', () => {
     await expect(
       decideAction(null, form({ actionId: other.id, decision: 'approve' })),
     ).rejects.toThrow('Only a signed-in maintainer');
+  });
+
+  it('marks the cookie Secure when the page was loaded over HTTPS', async () => {
+    seed();
+    state.origin = 'https://tend.example.org';
+    try {
+      await expect(login(null, form({ password: PASSWORD }))).rejects.toThrow(
+        'redirect to /dashboard',
+      );
+      expect(state.cookieOptions).toMatchObject({ secure: true, httpOnly: true });
+    } finally {
+      state.origin = undefined;
+    }
   });
 
   it('a wrong password starts no session', async () => {

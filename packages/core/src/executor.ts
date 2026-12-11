@@ -71,7 +71,10 @@ export async function performAction(
       const retries = listAuditEvents(db, { refIds: [action.id], limit: 1000 }).filter(
         (e) => e.event === 'action.retry_requested',
       ).length;
-      const branch = retries > 0 ? `${p.branchName}-retry-${retries}` : p.branchName;
+      // Branch names are limited to 66 characters ("tend/" and 61), so a long name is
+      // shortened to make room for the suffix.
+      const suffix = retries > 0 ? `-retry-${retries}` : '';
+      const branch = p.branchName.slice(0, 66 - suffix.length).replace(/-+$/, '') + suffix;
 
       await deps.github.createBranch(branch, base);
       // The default branch may have moved between reading and branching. Commits replace

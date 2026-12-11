@@ -17,6 +17,7 @@ on:
       - .npmrc
       - package-lock.json
       - '**/package.json'
+      - 'deploy/**'
       - .github/workflows/docker.yml
   pull_request:
     paths:
@@ -26,6 +27,7 @@ on:
       - .npmrc
       - package-lock.json
       - '**/package.json'
+      - 'deploy/**'
       - .github/workflows/docker.yml
 
 permissions:
@@ -48,6 +50,8 @@ jobs:
             echo "TEND_SESSION_SECRET=$(openssl rand -hex 32)"
             echo "TEND_LLM_MODEL=not-used-in-this-check"
           } > .env
+      - name: Check the production overlay is valid
+        run: TEND_DOMAIN=tend.example.org docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml config -q
       - run: docker compose up -d --build web worker
       - name: Wait for the web container to be healthy
         run: |
