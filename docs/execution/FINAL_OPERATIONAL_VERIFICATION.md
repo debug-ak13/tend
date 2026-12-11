@@ -3,8 +3,9 @@
 Date: 2026-12-11, 15:29–15:45 +02:00. Commit: `608fe30` (`main`, equal to `github/main`).
 Machine: Windows 11, Node 26.15.0 locally (CI uses Node 22), Docker Desktop.
 
-This is a verification pass. No application code, configuration, branch or GitHub setting was
-changed. This file was added to the working tree and is **not committed**.
+This started as a verification pass on `608fe30`. It found one accessibility defect (§8a). At
+the owner's request it was fixed, and the fix was committed with this report as `5f9cf20` and
+pushed to `main`; CI passed on it. No configuration, branch or GitHub setting was changed.
 
 Status words: **PASS** means verified with evidence named here. **FAIL** means a real defect or
 unmet requirement. **BLOCKED** means an outside resource is missing. **NOT TESTED** means there
@@ -77,11 +78,11 @@ and `TEND_SESSION_SECRET` were local only, and rotating them is optional.
 | CI on GitHub        | `gh run list -b main`        | `608fe30` CI success; `d579c7d` CI success                                    |
 | Docker workflow     | `gh run list`                | last run on `main` at `43edc0a`: success. Later merges changed no image input |
 
-After the §8a fix, on `608fe30` plus the working tree: `npm run lint` and `npm run typecheck`
+After the §8a fix, on `608fe30` plus the fix (the code later committed as `5f9cf20`): `npm run lint` and `npm run typecheck`
 exit 0; `npm test` core 162/162, web 38/38; `npm run build -w @tend/web` exit 0; both Docker
 images rebuilt from the working tree for the test stack, web `healthy`. Re-run at 16:20, no
 code change since: `npm audit` 0 vulnerabilities; `gitleaks git --redact .` no leaks;
-`/health` 200.
+`/health` 200. CI on GitHub for `5f9cf20`: success (11 steps).
 
 ## 4. GitHub security settings
 
@@ -121,27 +122,27 @@ None of this says how fast it runs or how good its answers are on a production s
 
 ## 7. Readiness classification
 
-| Area                             | Status                   | Evidence                                                      | Remaining action                                  |
-| -------------------------------- | ------------------------ | ------------------------------------------------------------- | ------------------------------------------------- |
-| Implementation (40 requirements) | PASS                     | MASTER-ROADMAP; tests in §3                                   | none                                              |
-| Automated tests, lint, types     | PASS                     | §3                                                            | none                                              |
-| Production build                 | PASS                     | §3                                                            | none                                              |
-| CI on `main`                     | PASS                     | §3                                                            | none                                              |
-| Docker image build and start     | PASS                     | Docker workflow at `43edc0a`; P2 run                          | none                                              |
-| Dependency vulnerabilities       | PASS                     | `npm audit` 0; Dependabot 0 open                              | none                                              |
-| Secrets in Git                   | PASS                     | gitleaks, full history                                        | none                                              |
-| Lost `.env` credentials          | PASS (partial)           | §2: 0 keys at Anthropic, 0 tokens on `akaisis-adv`            | owner checks the `debug-ak13` token list          |
-| GitHub security settings         | PASS                     | §4                                                            | optional: Dependabot security updates             |
-| Release tag matches `main`       | FAIL (minor)             | §1: tag is 3 merges behind                                    | owner decides on a new tag                        |
-| Real GitHub API                  | PASS (partial)           | PHASE-05: 10/10 writes, broad `gh` token                      | a fine-grained one-repository token test          |
-| Anthropic provider               | BLOCKED                  | excluded by instruction; no key                               | owner supplies a key, runs `npm run validate:llm` |
-| GPU evaluation                   | BLOCKED                  | only an AMD Radeon; no `nvidia-smi`                           | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
-| Linux host                       | BLOCKED                  | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed   | `ollama` profile on a real Linux server           |
-| Automated accessibility          | PASS (fix not committed) | §8b: Lighthouse 100 on 3 pages; UI Automation languages right | commit the fix (owner's decision)                 |
-| Human screen-reader test         | NOT TESTED               | §8b: what Narrator receives is right; nobody has listened     | a person listens (§8)                             |
-| Rollback procedure               | FAIL (docs)              | §5                                                            | write the steps (documentation only)              |
-| Monitoring and alerting          | N/A                      | left to the host by design                                    | the operator adds an uptime monitor on `/health`  |
-| Production deployment            | NOT TESTED               | not deployed, by instruction                                  | a controlled pilot                                |
+| Area                             | Status         | Evidence                                                      | Remaining action                                  |
+| -------------------------------- | -------------- | ------------------------------------------------------------- | ------------------------------------------------- |
+| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                   | none                                              |
+| Automated tests, lint, types     | PASS           | §3                                                            | none                                              |
+| Production build                 | PASS           | §3                                                            | none                                              |
+| CI on `main`                     | PASS           | §3                                                            | none                                              |
+| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                          | none                                              |
+| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                              | none                                              |
+| Secrets in Git                   | PASS           | gitleaks, full history                                        | none                                              |
+| Lost `.env` credentials          | PASS (partial) | §2: 0 keys at Anthropic, 0 tokens on `akaisis-adv`            | owner checks the `debug-ak13` token list          |
+| GitHub security settings         | PASS           | §4                                                            | optional: Dependabot security updates             |
+| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                    | owner decides on a new tag                        |
+| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                      | a fine-grained one-repository token test          |
+| Anthropic provider               | BLOCKED        | excluded by instruction; no key                               | owner supplies a key, runs `npm run validate:llm` |
+| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                           | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
+| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed   | `ollama` profile on a real Linux server           |
+| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right | none                                              |
+| Human screen-reader test         | NOT TESTED     | §8b: what Narrator receives is right; nobody has listened     | a person listens (§8)                             |
+| Rollback procedure               | FAIL (docs)    | §5                                                            | write the steps (documentation only)              |
+| Monitoring and alerting          | N/A            | left to the host by design                                    | the operator adds an uptime monitor on `/health`  |
+| Production deployment            | NOT TESTED     | not deployed, by instruction                                  | a controlled pilot                                |
 
 **Answers:**
 
@@ -150,7 +151,7 @@ None of this says how fast it runs or how good its answers are on a production s
 3. **Is the repository in a clean, stable release state?** `main` is clean and green. The one
    flaw is that the RC tag predates the three merges.
 4. **Are there known security issues?** No open security defects. (One accessibility defect,
-   §8a, is fixed in the working tree, not committed.) There are documented limits: one
+   §8a, is fixed in `5f9cf20`.) There are documented limits: one
    shared password; the global sign-in limit can lock the maintainer out for 15 minutes; rate
    limits live in memory; a malicious proposed diff depends on the maintainer reading it.
 5. **Could the lost `.env` have affected credentials?** Its contents are still unknown, but no
@@ -213,7 +214,8 @@ The last row was a real, small defect. The triage summary is meant to be English
 wrote it in Greek, and the follow-up questions are in the reporter's language by design. The
 page marked only the report text and the editors with the reporter's language.
 
-**Fixed afterwards, at the owner's request (2026-12-11, 16:00–16:12), not committed.** A new
+**Fixed afterwards, at the owner's request (2026-12-11, 16:00–16:12); committed as `5f9cf20`
+with the owner's approval.** A new
 `textLanguage` in `packages/core/src/pipeline/language.ts` picks the `lang` for a piece of
 model-written text from the script most of its letters use. The summary, the name, the
 questions and the dashboard link use it. Regression tests: the Greek case in
@@ -252,6 +254,6 @@ tree instead.
 ## 9. Recommendation
 
 No security or functional defect remains. The one accessibility defect found (§8a) is fixed in
-the working tree; committing it is the owner's decision. Stop development. Move to a controlled pilot once the `debug-ak13` token list
+`5f9cf20`. Stop development. Move to a controlled pilot once the `debug-ak13` token list
 (§2) is checked and a person has listened with Narrator (§8). Two documentation and release items are the
 owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.
