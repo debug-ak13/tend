@@ -281,9 +281,11 @@ export async function processPendingReports(
   db: Db,
   deps: PipelineDeps,
   onError?: (reportId: string, message: string) => void,
+  shouldStop: () => boolean = () => false,
 ): Promise<number> {
   let ok = 0;
   for (const report of reportsAwaitingTriage(db)) {
+    if (shouldStop()) break;
     if (await processReport(db, report, deps, onError)) ok++;
   }
   return ok;

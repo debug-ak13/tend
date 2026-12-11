@@ -112,9 +112,12 @@ export async function runApprovedActions(
   db: Db,
   deps: ExecutorDeps,
   onError?: (actionId: string, message: string) => void,
+  shouldStop: () => boolean = () => false,
 ): Promise<number> {
   let count = 0;
   for (;;) {
+    // Checked before claiming, so an action is never started while the worker is stopping.
+    if (shouldStop()) return count;
     const action = claimApprovedAction(db);
     if (!action) return count;
     count++;

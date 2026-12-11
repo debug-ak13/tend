@@ -502,6 +502,44 @@ export function markActionFailed(db: Db, id: string, error: string) {
 }
 
 /**
+ * A maintainer asks Tend to run a failed action again, for example after a GitHub outage.
+ * The action goes back to `approved` with no start time, so the worker picks it up. Its
+ * report is reopened if it had been closed as `done`. Only `failed` actions qualify: a
+ * pending one still needs a decision, and an executed one must not run twice.
+ */
+export function retryFailedAction(db: Db, id: string, by: string): StoredAction {
+  db.transaction(() => {
+    const action = getAction(db, id);
+    if (!action) throw new Error('Action not found.');
+    if (action.status !== 'failed') {
+      throw new Error(`This action is ${action.status}; only failed actions can be retried.`);
+    }
+    const report = getReport(db, action.reportId);
+    if (report?.status === 'rejected') {
+      throw new Error('The report was rejected, so its actions cannot run.');
+    }
+    db.prepare(
+      `UPDATE proposed_actions
+       SET status = 'approved', execution_started_at = NULL, decided_by = ?, decided_at = ?
+       WHERE id = ?`,
+    ).run(by, now(), id);
+    appendAudit(db, 'maintainer', 'action.retry_requested', id, {
+      by,
+      kind: action.kind,
+      previousError: action.error?.slice(0, 500) ?? null,
+    });
+    if (report?.status === 'done') {
+      db.prepare(`UPDATE reports SET status = 'triaged' WHERE id = ?`).run(report.id);
+      appendAudit(db, 'system', 'report.status_changed', report.id, {
+        from: 'done',
+        to: 'triaged',
+      });
+    }
+  }).immediate();
+  return getAction(db, id)!;
+}
+
+/**
  * When every action of a triaged report has been decided and run, the report is done
  * (or rejected, if the maintainer rejected everything). Reports that are waiting for the
  * reporter's answer (`needs_info`) stay that way.
