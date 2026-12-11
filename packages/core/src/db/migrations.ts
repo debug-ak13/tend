@@ -100,4 +100,17 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    description: 'Maintainer sessions, so signing out ends a session on the server',
+    sql: `
+      CREATE TABLE maintainer_sessions (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        ended_at TEXT
+      );
+      CREATE INDEX maintainer_sessions_expires ON maintainer_sessions (expires_at);
+    `,
+  },
 ];

@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { parseDiff } from '../components/DiffView';
 import { itemHref } from '../lib/links';
 import { looksLikeBot, parseReportForm, RateLimiter, rateLimitKey } from '../lib/report-form';
-import { createSessionToken, passwordMatches, verifySessionToken } from '../lib/session';
+import {
+  createSessionToken,
+  passwordFingerprint,
+  passwordMatches,
+  readSessionToken,
+} from '../lib/session';
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -68,19 +73,32 @@ describe('report form', () => {
 describe('maintainer session', () => {
   const secret = 'a-long-test-secret-value';
 
+  const fp = passwordFingerprint('correct horse');
+  const id = 'AbCdEfGhIjKlMnOpQrStUvWx';
+
   it('accepts its own token until it expires', () => {
-    const token = createSessionToken(secret, 0);
-    expect(verifySessionToken(token, secret, 1000)).toBe(true);
-    expect(verifySessionToken(token, secret, 13 * 3600_000)).toBe(false);
+    const token = createSessionToken(secret, id, 1000, fp);
+    expect(readSessionToken(token, secret, fp, 500)).toEqual({ id, expires: 1000 });
+    expect(readSessionToken(token, secret, fp, 1001)).toBeNull();
   });
 
   it('rejects tampered or foreign tokens', () => {
-    const token = createSessionToken(secret, 0);
-    const [expires, signature] = token.split('.');
-    expect(verifySessionToken(`${Number(expires) + 1}.${signature}`, secret, 0)).toBe(false);
-    expect(verifySessionToken(token, 'another-secret-value', 0)).toBe(false);
-    expect(verifySessionToken(undefined, secret)).toBe(false);
-    expect(verifySessionToken('garbage', secret)).toBe(false);
+    const token = createSessionToken(secret, id, 5000, fp);
+    const [, expires, signature] = token.split('.');
+    // A longer expiry, or another session id, breaks the signature.
+    expect(readSessionToken(`${id}.${Number(expires) + 1}.${signature}`, secret, fp, 0)).toBeNull();
+    expect(readSessionToken(`${'x'.repeat(24)}.${expires}.${signature}`, secret, fp, 0)).toBeNull();
+    expect(readSessionToken(token, 'another-secret-value', fp, 0)).toBeNull();
+    expect(readSessionToken(undefined, secret, fp)).toBeNull();
+    expect(readSessionToken('garbage', secret, fp)).toBeNull();
+    expect(readSessionToken('a.b.c.d', secret, fp)).toBeNull();
+  });
+
+  it('stops accepting tokens when the admin password changes', () => {
+    const token = createSessionToken(secret, id, 5000, fp);
+    expect(readSessionToken(token, secret, passwordFingerprint('new password'), 0)).toBeNull();
+    expect(passwordFingerprint('correct horse')).toBe(fp);
+    expect(fp).not.toContain('correct');
   });
 
   it('compares passwords and refuses when none is configured', () => {

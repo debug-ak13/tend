@@ -6,6 +6,7 @@ export * from './types';
 export * from './schemas';
 export * from './config';
 export * from './store';
+export * from './sessions';
 export {
   openDatabase,
   migrate,

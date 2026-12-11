@@ -8,9 +8,12 @@ import {
   approveAction,
   createReport,
   editAction,
+  endMaintainerSession,
   getAction,
   rejectAction,
   rejectReport,
+  retryFailedAction,
+  startMaintainerSession,
   retryTriage,
   type ActionKind,
 } from '@tend/core';
@@ -25,9 +28,12 @@ import {
 import { getDb } from '@/lib/server';
 import {
   createSessionToken,
+  passwordFingerprint,
   passwordMatches,
+  readSessionToken,
   SESSION_COOKIE,
   SESSION_HOURS,
+  sessionExpiry,
   sessionSecret,
 } from '@/lib/session';
 
@@ -90,11 +96,19 @@ export async function login(_previous: string | null, data: FormData): Promise<s
     return 'That password is not right.';
   }
   const jar = await cookies();
+  const expires = sessionExpiry();
+  const id = startMaintainerSession(await getDb(), expires);
+  const token = createSessionToken(
+    sessionSecret(),
+    id,
+    expires,
+    passwordFingerprint(process.env.TEND_ADMIN_PASSWORD),
+  );
   // Mark the cookie Secure whenever the page was loaded over HTTPS (the browser's Origin
   // header says so, also behind a TLS proxy). On plain HTTP a Secure cookie would be dropped
   // by the browser and sign-in would silently fail.
   const origin = (await headers()).get('origin') ?? '';
-  jar.set(SESSION_COOKIE, createSessionToken(sessionSecret()), {
+  jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: origin.startsWith('https://'),
@@ -105,7 +119,15 @@ export async function login(_previous: string | null, data: FormData): Promise<s
 }
 
 export async function logout(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  const jar = await cookies();
+  // End the session on the server too, so a copy of the cookie stops working.
+  const claims = readSessionToken(
+    jar.get(SESSION_COOKIE)?.value,
+    sessionSecret(),
+    passwordFingerprint(process.env.TEND_ADMIN_PASSWORD),
+  );
+  if (claims) endMaintainerSession(await getDb(), claims.id);
+  jar.delete(SESSION_COOKIE);
   redirect('/dashboard/login');
 }
 
@@ -196,4 +218,13 @@ export async function retryReportTriage(data: FormData): Promise<void> {
   const reportId = text(data, 'reportId');
   retryTriage(await getDb(), reportId, MAINTAINER);
   refreshReport(reportId);
+}
+
+export async function retryAction(data: FormData): Promise<void> {
+  await requireMaintainer();
+  const db = await getDb();
+  const action = getAction(db, text(data, 'actionId'));
+  if (!action) return;
+  retryFailedAction(db, action.id, MAINTAINER);
+  refreshReport(action.reportId);
 }
