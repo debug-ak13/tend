@@ -26,14 +26,16 @@ import { createSessionToken, passwordFingerprint, sessionExpiry } from '../lib/s
 const state = vi.hoisted(() => ({
   db: undefined as unknown as Db,
   cookie: undefined as string | undefined,
+  cookieOptions: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (state.cookie ? { name, value: state.cookie } : undefined),
-    set: (_name: string, value: string) => {
+    set: (_name: string, value: string, options?: Record<string, unknown>) => {
       state.cookie = value;
+      state.cookieOptions = options;
     },
     delete: () => {
       state.cookie = undefined;
@@ -240,6 +242,14 @@ describe('signing in and out', () => {
     );
     const copied = state.cookie!;
     expect(copied).toBeTruthy();
+    // Not readable by scripts, not sent on cross-site posts, 12 hours. Secure only over HTTPS,
+    // and this request came over plain HTTP.
+    expect(state.cookieOptions).toMatchObject({
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: false,
+      maxAge: 12 * 3600,
+    });
     expect(await decideAction(null, form({ actionId: issue.id, decision: 'reject' }))).toEqual({});
 
     await expect(logout()).rejects.toThrow('redirect to /dashboard/login');
