@@ -176,9 +176,11 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
 - A 7B model on a GPU. The 7B model was evaluated on a CPU only (13 cases, 2026-12-11): category
   and language were right in 13 of 13 cases, but it found 1 of 4 duplicates and over-asks
   follow-up questions. `scripts/eval-gpu.sh` runs the evaluation on a GPU.
-- The optional `ollama` service on Linux. The web and worker containers passed the Docker CI
-  workflow on GitHub's `ubuntu-latest` on 2026-12-11 (run 48768363350), and ran on Windows with
-  Docker Desktop.
+- The optional `ollama` service on a Linux host. The web and worker containers passed the Docker
+  CI workflow on GitHub's `ubuntu-latest` on 2026-12-11 (run 48768363350). On the same day the
+  whole `--profile ollama` stack ran end to end on Windows with Docker Desktop (Linux containers):
+  a Greek report was triaged by `qwen2.5:7b-instruct` in the `ollama` container and an approved
+  issue was created in local mode ([FINAL-ACCEPTANCE](completion/FINALIZATION/FINAL-ACCEPTANCE.md#remaining-local-work-after-the-merge)).
 - Screen readers. Lighthouse found no problems, labels were checked in the accessibility tree,
   and keyboard use of the report form was checked in a browser. The manual procedure is in
   [ACCESSIBILITY.md](ACCESSIBILITY.md).

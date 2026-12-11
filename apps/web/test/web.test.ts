@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseDiff } from '../components/DiffView';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { DiffView, parseDiff } from '../components/DiffView';
 import { itemHref } from '../lib/links';
 import { looksLikeBot, parseReportForm, RateLimiter, rateLimitKey } from '../lib/report-form';
 import {
@@ -115,6 +117,16 @@ describe('dashboard helpers', () => {
     const rows = parseDiff('--- a/x.js\t\n+++ b/x.js\t\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n');
     expect(rows.map((r) => r.kind)).toEqual(['file', 'hunk', 'ctx', 'del', 'add']);
     expect(rows[0]!.text).toBe('x.js');
+  });
+
+  it('lays out a diff as plain lines, not as a data table', () => {
+    const html = renderToStaticMarkup(
+      createElement(DiffView, { diff: '+++ b/x.js\n@@ -1 +1 @@\n-old\n+new\n', label: 'Change' }),
+    );
+    // A data table whose first row spans both columns reads as a fake caption (axe rule
+    // table-fake-caption); the lines are meant to be read in order.
+    expect(html).toContain('<table role="presentation">');
+    expect(html).toContain('removed: </span>old');
   });
 
   it('links local and GitHub results, and nothing else', () => {

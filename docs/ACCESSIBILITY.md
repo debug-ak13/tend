@@ -16,6 +16,10 @@ phone or using a screen reader, and maintainers. The target is WCAG 2.2 level AA
 - Focus is shown with a 3 px outline. Colour contrast passed Lighthouse's check on every page
   below. Text uses the system font: body text is 17 px. Secondary text is smaller: from 13.6 px (the audit log's details column) to 16.2 px for hints, notes and labels. This is below the usual 16 px for body text; it is kept for secondary information only, and it is a known point to review.
 - Tables have captions and column headers. On narrow screens each cell shows its column name.
+- A proposed code change is laid out as lines (`role="presentation"` on its table), so it is
+  read in order rather than as a data table with a file name taken for a caption.
+- Text in the reporter's language is marked with that language (`lang`): the report itself,
+  and the reply and follow-up editors, so a screen reader reads them with the right voice.
 
 ## Automated checks (2026-12-11)
 

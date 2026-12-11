@@ -13,6 +13,14 @@
 The evaluation script uses Ollama with NVIDIA's container runtime. There is no compatible GPU,
 so **no GPU result exists**, and none is reported.
 
+Re-checked at 13:36 +02:00 the same day: `Get-Command nvidia-smi` finds nothing and
+`C:\Windows\System32\nvidia-smi.exe` does not exist; `Win32_VideoController` lists only the AMD
+Radeon; `docker info` still lists an `nvidia` runtime. `bash scripts/eval-gpu.sh` again exited 2
+with "Docker could not give the container a GPU (error above). This needs an NVIDIA GPU." and
+left no container. Docker did create the empty `tend-eval-ollama` volume, which the script keeps
+on purpose for model downloads; it held nothing and was removed by hand. **X3 is not applicable on this machine**: it needs an NVIDIA GPU, and none was
+bought, rented or emulated.
+
 ## What was verified instead
 
 - **CPU evaluation:** the full 13-case evaluation of `qwen2.5:7b-instruct` ran on this CPU on

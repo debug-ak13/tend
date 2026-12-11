@@ -37,7 +37,9 @@ export function DiffView({ diff, label }: { diff: string; label: string }) {
   const rows = parseDiff(diff);
   return (
     <div className="diff" role="region" aria-label={label} tabIndex={0}>
-      <table>
+      {/* A table only for layout: the lines are read in order, and a file-name row spanning both
+          columns would otherwise be taken for a caption (axe: table-fake-caption). */}
+      <table role="presentation">
         <tbody>
           {rows.map((row, i) => (
             <tr key={i} className={row.kind}>

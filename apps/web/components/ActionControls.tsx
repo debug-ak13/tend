@@ -74,6 +74,7 @@ function EditFields({
             id={`${id}-text`}
             name="text"
             className="tall"
+            lang={str(payload.language) || undefined}
             defaultValue={str(payload.text)}
           />
         </div>
@@ -87,6 +88,7 @@ function EditFields({
               id={`${id}-text`}
               name="text"
               className="tall"
+              lang={str(payload.language) || undefined}
               defaultValue={str(payload.text)}
             />
           </div>
@@ -95,6 +97,7 @@ function EditFields({
             <textarea
               id={`${id}-questions`}
               name="questions"
+              lang={str(payload.language) || undefined}
               defaultValue={list(payload.questions).join('\n')}
             />
           </div>
