@@ -53,13 +53,13 @@ left the machine was found. No credential was revoked or rotated.
 **Credential audit (2026-12-11, 16:25–16:35 +02:00).** Only metadata was read: token names,
 counts and "last used". No token or key value was displayed or copied.
 
-| Account or place                                | How it was read                                               | Result                                                                                                                                                      |
-| ----------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `debug-ak13/tend`: who can write                | `gh api repos/debug-ak13/tend/collaborators`, `keys`, `hooks` | one collaborator, `debug-ak13`; 0 deploy keys; 0 webhooks                                                                                                   |
-| `gh` CLI logins                                 | `gh auth status` (token hidden)                               | `debug-ak13` (active) and `akaisis-adv`, both in the Windows keyring, not in any `.env`                                                                     |
-| GitHub `akaisis-adv`: personal access tokens    | the owner's signed-in Chrome, Settings → Developer settings   | 0 fine-grained, 0 classic. Authorized OAuth apps: GitHub CLI, Visual Studio Code (used recently), Context7, Git Credential Manager, Sourcetree (never used) |
-| GitHub `debug-ak13`: personal access tokens     | —                                                             | **BLOCKED.** The browser is signed in as `akaisis-adv`, and GitHub has no API that lists a user's own tokens                                                |
-| Anthropic, "Alexandros Kaisis's Individual Org" | the owner's signed-in Chrome, platform.claude.com → API keys  | **0 API keys**, evaluation (free) plan, no billing set up. Nothing to revoke                                                                                |
+| Account or place                                | How it was read                                               | Result                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debug-ak13/tend`: who can write                | `gh api repos/debug-ak13/tend/collaborators`, `keys`, `hooks` | one collaborator, `debug-ak13`; 0 deploy keys; 0 webhooks                                                                                                                                                                                                                                                         |
+| `gh` CLI logins                                 | `gh auth status` (token hidden)                               | `debug-ak13` (active) and `akaisis-adv`, both in the Windows keyring, not in any `.env`                                                                                                                                                                                                                           |
+| GitHub `akaisis-adv`: personal access tokens    | the owner's signed-in Chrome, Settings → Developer settings   | 0 fine-grained, 0 classic. Authorized OAuth apps: GitHub CLI, Visual Studio Code (used recently), Context7, Git Credential Manager, Sourcetree (never used)                                                                                                                                                       |
+| GitHub `debug-ak13`: personal access tokens     | every browser session on this machine (16:45)                 | **BLOCKED.** No browser here is signed in as `debug-ak13`: Chrome's GitHub account switcher holds only `akaisis-adv`, no Claude in Chrome browser is connected, and the in-app browser is signed out. GitHub has no API that lists a user's own tokens. Signing in needs the account's password and second factor |
+| Anthropic, "Alexandros Kaisis's Individual Org" | the owner's signed-in Chrome, platform.claude.com → API keys  | **0 API keys**, evaluation (free) plan, no billing set up. Nothing to revoke                                                                                                                                                                                                                                      |
 
 So no unknown credential was found. One account is left: `debug-ak13`'s own token list,
 which needs that account signed in on github.com (Settings → Developer settings → Personal
@@ -243,6 +243,21 @@ fix:
 | Language per element, Greek report      | Windows UI Automation (`System.Windows.Automation`) on an isolated Edge window, its own profile, signed in to the stack | `culture=el` on the H1 summary text, the report text, the name, the summary, the three questions and the follow-up message; `culture=en` on every English label, heading, button and link                                                                                                 |
 | Headings, table, landmarks, form fields | Chromium accessibility tree over CDP (the tree Edge passes to UI Automation), three pages                               | dashboard: `main`, H1, table "Reports, newest first" with 5 column headers; Greek link `lang=el`, English links `en`. Greek report: H1–H3 in order; text boxes "Message" and "Questions…" `lang=el`. Search report: H1–H4; no table role on the code change (`role="presentation"` works) |
 | Automated audit after the fix           | Lighthouse (desktop), in a separate browser context                                                                     | Accessibility, Best Practices and SEO **100** on the dashboard, the Greek report and the search report; 0 failed audits                                                                                                                                                                   |
+
+**Why the `lang` matters, measured (16:50).** The same Greek strings were synthesized with the
+installed OneCore voices through the Windows speech API, to memory only (nothing was played):
+
+| Text                                     | Microsoft Stefanos (el-GR) | Microsoft David (en-US) |
+| ---------------------------------------- | -------------------------- | ----------------------- |
+| Greek summary (126 characters)           | 8.4 s                      | 28.2 s                  |
+| Greek follow-up question (59 characters) | 4.1 s                      | 13.8 s                  |
+| English heading (37 characters)          | 3.4 s                      | 2.9 s                   |
+
+The English voice takes about 3.4 times as long over Greek text, which is what spelling it out
+letter by letter sounds like; the Greek voice reads it at normal speed. (Seconds assume the
+voices' 16 kHz, 16-bit output; the ratio does not depend on it.) This shows the Greek voice is
+installed and works on Tend's text. It does not show that Narrator switches to it on
+`lang="el"`: that needs Narrator running and someone listening.
 
 **Limits.** No sound was played or recorded: this checks what Narrator is given, not how the
 Greek voice sounds or whether a listener can follow the page. Pronunciation, reading order as
