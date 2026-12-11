@@ -52,7 +52,7 @@ use); they do not block the merge.
 ## Remaining local work (after the merge)
 
 Date: 2026-12-11, about 13:30–14:05 +02:00. Branch `completion/remaining-local`, cut from `main` at
-`43edc0a`; committed locally, not pushed. Scope: everything still open that needs no Anthropic
+`43edc0a`; committed as `20c7a7e` and opened as PR #2 on the owner's instruction. Scope: everything still open that needs no Anthropic
 key, no money, no new hardware and no person. No Anthropic endpoint was called.
 
 ### What was done
@@ -95,7 +95,12 @@ key, no money, no new hardware and no person. No Anthropic endpoint was called.
 | Code review of the `apps/web` diff (an agent) | no issues                                    |
 
 Not re-run, because nothing they cover changed: `npm audit` (no dependency change),
-`shellcheck` (no script change). CI has not run on this branch: it is not pushed.
+`shellcheck` (no script change).
+
+On GitHub, PR #2 at `20c7a7e`: the CI workflow passed (run 48778555394). The Docker workflow did
+not run, because its path filter covers only image inputs (`Dockerfile`, compose files,
+`package.json`, lockfile, `.npmrc`, `deploy/**`) and this change touches none of them. The
+changed components were checked in a Docker build locally (above).
 
 ### What is still open
 
