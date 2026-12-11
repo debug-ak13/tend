@@ -124,3 +124,29 @@ export function fallbackLanguage(text: string): string {
   }
   return 'en';
 }
+
+/**
+ * The `lang` to put on a piece of model-written text shown on an English page: the first
+ * candidate language written in the script most of the text's letters use, or undefined when
+ * that is English or nothing fits (the text then inherits the page's `lang="en"`). Screen
+ * readers pick their voice from `lang` (WCAG 3.1.2), and the model does not always write in the
+ * language asked for: a summary meant to be English can come back in Greek.
+ *
+ * A language whose script is not in the table (Chinese, Japanese, Hindi...) fits only text
+ * whose letters are mostly in scripts the table does not know either. Only the script is
+ * checked, so English and German look alike: list the language the text is meant to be in
+ * first.
+ */
+export function textLanguage(
+  text: string,
+  ...candidates: (string | undefined)[]
+): string | undefined {
+  const main = dominantScript(text);
+  if (main === undefined) return undefined;
+  for (const code of candidates) {
+    if (!code) continue;
+    const base = code.split('-')[0]!;
+    if ((LANGUAGE_SCRIPTS[base] ?? 'other') === main) return base === 'en' ? undefined : code;
+  }
+  return undefined;
+}

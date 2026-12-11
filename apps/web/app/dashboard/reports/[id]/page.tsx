@@ -8,6 +8,7 @@ import {
   listActions,
   listAuditEvents,
   MAX_TRIAGE_ATTEMPTS,
+  textLanguage,
 } from '@tend/core';
 import { rejectWholeReport, retryReportTriage } from '@/app/actions';
 import { ActionProposal } from '@/components/ActionProposal';
@@ -35,6 +36,12 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   if (!report) notFound();
 
   const triage = getTriage(db, id);
+  // The summary is meant to be English, the reporter's name and the follow-up questions to be in
+  // the reporter's language; each gets the `lang` its writing system actually fits.
+  const summaryLang = triage && textLanguage(triage.summary, 'en', report.detectedLanguage);
+  const nameLang = report.reporterName
+    ? textLanguage(report.reporterName, report.detectedLanguage, 'en')
+    : undefined;
   const actions = listActions(db, { reportId: id });
   const triagedEvent = listAuditEvents(db, { refIds: [id] }).find(
     (e) => e.event === 'report.triaged',
@@ -55,7 +62,15 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <p className="small">
           <Link href="/dashboard">← All reports</Link>
         </p>
-        <h1>{triage?.summary ? 'Report: ' + shorten(triage.summary) : 'Report'}</h1>
+        <h1>
+          {triage?.summary ? (
+            <>
+              Report: <span lang={summaryLang}>{shorten(triage.summary)}</span>
+            </>
+          ) : (
+            'Report'
+          )}
+        </h1>
         <AutoRefresh active={busy} />
 
         <div className="report-layout">
@@ -75,7 +90,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 <Time iso={report.createdAt} />
               </dd>
               <dt>Name</dt>
-              <dd>{isMaintainer ? (report.reporterName ?? '—') : hidden}</dd>
+              <dd lang={isMaintainer && report.reporterName ? nameLang : undefined}>
+                {isMaintainer ? (report.reporterName ?? '—') : hidden}
+              </dd>
               <dt>Contact</dt>
               <dd>{isMaintainer ? (report.reporterContact ?? '—') : hidden}</dd>
               <dt>Language</dt>
@@ -91,7 +108,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                   <span className="muted small">({Math.round(triage.confidence * 100)}% sure)</span>
                 </dd>
                 <dt>Summary</dt>
-                <dd>{triage.summary}</dd>
+                <dd lang={summaryLang}>{triage.summary}</dd>
                 <dt>Duplicate</dt>
                 <dd>
                   {triage.duplicateOfIssue !== undefined
@@ -104,7 +121,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                     <dd>
                       <ul className="tight-list">
                         {triage.missingInfoQuestions.map((q) => (
-                          <li key={q}>{q}</li>
+                          <li key={q} lang={textLanguage(q, report.detectedLanguage, 'en')}>
+                            {q}
+                          </li>
                         ))}
                       </ul>
                     </dd>

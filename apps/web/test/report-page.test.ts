@@ -45,11 +45,13 @@ const { default: ReportPage } = await import('../app/dashboard/reports/[id]/page
 const NAME = 'Maria Papadopoulou';
 const CONTACT = 'maria.p@example.org';
 
-function seed(): string {
+function seed(
+  overrides: { summary?: string; questions?: string[]; reporterName?: string } = {},
+): string {
   state.db = memoryDb();
   const report = createReport(state.db, {
     text: 'Η λίστα δείχνει τις εκδηλώσεις με λάθος σειρά.',
-    reporterName: NAME,
+    reporterName: overrides.reporterName ?? NAME,
     reporterContact: CONTACT,
   });
   saveTriageResult(state.db, {
@@ -57,8 +59,8 @@ function seed(): string {
       reportId: report.id,
       category: 'bug',
       confidence: 0.9,
-      summary: 'Events are listed in the wrong order',
-      missingInfoQuestions: [],
+      summary: overrides.summary ?? 'Events are listed in the wrong order',
+      missingInfoQuestions: overrides.questions ?? [],
     },
     detectedLanguage: 'el',
     status: 'triaged',
@@ -99,5 +101,40 @@ describe('report page in the public read-only dashboard', () => {
     expect(html).toContain('Approve');
     // The reply editor is in the reporter's language, so screen readers use the right voice.
     expect(html).toMatch(/<textarea[^>]*name="text"[^>]*lang="el"[^>]*>Ευχαριστούμε!/);
+  });
+});
+
+// WCAG 3.1.2 (Language of Parts): the page is English, so text in another language needs its
+// own `lang`, or a screen reader reads it with the English voice. The summary is meant to be
+// English but a small model may write it in the reporter's language; the follow-up questions
+// are in the reporter's language by design. Seen with qwen2.5:7b on the seeded Greek report.
+describe('language of model-written text on the report page', () => {
+  it('marks a Greek summary, Greek questions and a Greek name as Greek', async () => {
+    const id = seed({
+      summary: 'Η σειρά των εκδηλώσεων είναι λάθος',
+      questions: ['Σε ποια σελίδα το είδατε;'],
+      reporterName: 'Μαρία',
+    });
+    const html = await render(id, 'maintainer');
+    expect(html).toMatch(/<h1>Report: <span lang="el">Η σειρά των εκδηλώσεων/);
+    expect(html).toMatch(/<dd lang="el">Η σειρά των εκδηλώσεων είναι λάθος<\/dd>/);
+    expect(html).toMatch(/<li lang="el">Σε ποια σελίδα το είδατε;<\/li>/);
+    expect(html).toMatch(/<dd lang="el">Μαρία<\/dd>/);
+  });
+
+  it('does not put a language on the hidden name in the read-only view', async () => {
+    const id = seed({ reporterName: 'Μαρία' });
+    const html = await render(id, 'visitor');
+    expect(html).not.toContain('Μαρία');
+    expect(html).toMatch(/<dt>Name<\/dt><dd><span class="muted">Hidden in the read-only view/);
+  });
+
+  it('leaves English text to the page language', async () => {
+    const id = seed({ questions: ['Which page was it on?'] });
+    const html = await render(id, 'maintainer');
+    expect(html).toMatch(/<dd>Events are listed in the wrong order<\/dd>/);
+    expect(html).toMatch(/<li>Which page was it on\?<\/li>/);
+    expect(html).toMatch(/<dd>Maria Papadopoulou<\/dd>/);
+    expect(html).not.toMatch(/<h1>[^<]*<span lang=/);
   });
 });

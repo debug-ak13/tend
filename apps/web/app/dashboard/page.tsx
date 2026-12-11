@@ -8,6 +8,8 @@ import {
   workerHasWork,
   type ReportCursor,
   type ReportStatus,
+  fallbackLanguage,
+  textLanguage,
 } from '@tend/core';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { DashboardHeader } from '@/components/DashboardHeader';
@@ -137,7 +139,18 @@ export default async function Dashboard({
                         <Time iso={report.createdAt} />
                       </td>
                       <td className="excerpt">
-                        <Link href={`/dashboard/reports/${report.id}`}>
+                        <Link
+                          href={`/dashboard/reports/${report.id}`}
+                          lang={
+                            triage
+                              ? textLanguage(triage.summary, 'en', report.detectedLanguage)
+                              : textLanguage(
+                                  report.text,
+                                  report.detectedLanguage ?? fallbackLanguage(report.text),
+                                  'en',
+                                )
+                          }
+                        >
                           {triage?.summary ?? excerpt(report.text)}
                         </Link>
                         {report.detectedLanguage && (

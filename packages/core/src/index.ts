@@ -25,6 +25,7 @@ export {
   type LocalGitHubItem,
 } from './github/local';
 export * from './pipeline/triage';
+export { fallbackLanguage, textLanguage } from './pipeline/language';
 export * from './runtime';
 export * from './worker';
 export { GuardedGitHubClient, assertWritablePath } from './github/guards';

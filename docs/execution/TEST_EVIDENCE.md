@@ -63,3 +63,31 @@ commit that adds this table changes only documents.
 
 Not run: the real GitHub API, the Anthropic provider, a Linux Docker host, a screen reader (see
 [BLOCKERS.md](BLOCKERS.md)).
+
+## Narrator check (pending)
+
+**Not performed yet. Nothing in this section is a result until a person fills it in.** What
+Narrator is given (languages, names, roles) was checked by machine on 2026-12-11: see
+[FINAL_OPERATIONAL_VERIFICATION.md §8b](FINAL_OPERATIONAL_VERIFICATION.md#8b-what-narrator-receives-checked-by-machine-16201635).
+The Greek voice (Microsoft Stefanos) is already installed. Setup:
+[FINAL_OPERATIONAL_VERIFICATION.md](FINAL_OPERATIONAL_VERIFICATION.md#8-narrator-test-pending-a-person).
+
+Narrator on and off:
+**Ctrl+Win+Enter**. Scan mode: **Caps Lock+Space**. Stop speech: **Ctrl**.
+
+Tester: …… Date: …… Windows build (`winver`): …… Browser and version (`edge://version`): ……
+
+| #   | Step                                                                                     | Expected                                                         | Result (PASS / FAIL + note) |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------- |
+| 1   | Sign in at `/dashboard/login`, then open `/dashboard`                                    | page title and the "main" landmark are announced (**D** in scan) |                             |
+| 2   | In scan mode press **T**, move with **Ctrl+Alt+arrows**                                  | each cell is read with its column header                         |                             |
+| 3   | Open the Greek report (Μαρία); press **H** repeatedly                                    | report, "Tend's triage", "Proposed actions", one per action      |                             |
+| 4   | Read the report text                                                                     | spoken with the Greek voice                                      |                             |
+| 5   | On the Greek report, **Tab** (or **F**) to the follow-up "Message" and "Questions" boxes | each label is read; the Greek text uses the Greek voice          |                             |
+| 6   | Open the English search report (agora); read the proposed code change                    | read line by line, not as a data table with a caption            |                             |
+| 7   | Open "Edit before approving", change the text, save                                      | the save confirmation is announced                               |                             |
+| 8   | Approve an action                                                                        | the new status is announced                                      |                             |
+| 9   | Throughout: every focused control                                                        | its name and role are read, e.g. "Approve, button"               |                             |
+| 10  | Throughout: look at the screen                                                           | a visible 3 px focus outline on every focused control            |                             |
+
+Problems found: ……
