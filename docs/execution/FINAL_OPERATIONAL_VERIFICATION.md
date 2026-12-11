@@ -53,18 +53,24 @@ left the machine was found. No credential was revoked or rotated.
 **Credential audit (2026-12-11, 16:25–16:35 +02:00).** Only metadata was read: token names,
 counts and "last used". No token or key value was displayed or copied.
 
-| Account or place                                | How it was read                                               | Result                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `debug-ak13/tend`: who can write                | `gh api repos/debug-ak13/tend/collaborators`, `keys`, `hooks` | one collaborator, `debug-ak13`; 0 deploy keys; 0 webhooks                                                                                                                                                                                                                                                         |
-| `gh` CLI logins                                 | `gh auth status` (token hidden)                               | `debug-ak13` (active) and `akaisis-adv`, both in the Windows keyring, not in any `.env`                                                                                                                                                                                                                           |
-| GitHub `akaisis-adv`: personal access tokens    | the owner's signed-in Chrome, Settings → Developer settings   | 0 fine-grained, 0 classic. Authorized OAuth apps: GitHub CLI, Visual Studio Code (used recently), Context7, Git Credential Manager, Sourcetree (never used)                                                                                                                                                       |
-| GitHub `debug-ak13`: personal access tokens     | every browser session on this machine (16:45)                 | **BLOCKED.** No browser here is signed in as `debug-ak13`: Chrome's GitHub account switcher holds only `akaisis-adv`, no Claude in Chrome browser is connected, and the in-app browser is signed out. GitHub has no API that lists a user's own tokens. Signing in needs the account's password and second factor |
-| Anthropic, "Alexandros Kaisis's Individual Org" | the owner's signed-in Chrome, platform.claude.com → API keys  | **0 API keys**, evaluation (free) plan, no billing set up. Nothing to revoke                                                                                                                                                                                                                                      |
+| Account or place                                | How it was read                                               | Result                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debug-ak13/tend`: who can write                | `gh api repos/debug-ak13/tend/collaborators`, `keys`, `hooks` | one collaborator, `debug-ak13`; 0 deploy keys; 0 webhooks                                                                                                                                                                                                                                                                                                                                           |
+| `gh` CLI logins                                 | `gh auth status` (token hidden)                               | `debug-ak13` (active) and `akaisis-adv`, both in the Windows keyring, not in any `.env`                                                                                                                                                                                                                                                                                                             |
+| GitHub `akaisis-adv`: personal access tokens    | the owner's signed-in Chrome, Settings → Developer settings   | 0 fine-grained, 0 classic. Authorized OAuth apps: GitHub CLI, Visual Studio Code (used recently), Context7, Git Credential Manager, Sourcetree (never used)                                                                                                                                                                                                                                         |
+| GitHub `debug-ak13`: personal access tokens     | the owner's Chrome, signed in as `debug-ak13` (16:50)         | 0 classic. 2 fine-grained, `webkit-token` and `marketplace`, **both expired**, so they no longer work. The security log shows no other token created                                                                                                                                                                                                                                                |
+| GitHub `debug-ak13`: other access               | same session: Applications, SSH keys, security log            | OAuth apps: GitHub CLI (last week), Git Credential Manager, Sourcetree, Neon Console, Supabase. One SSH key, "DESKTOP-BSE7A7J - Personal" (read/write, last used within 2 months; not this machine). GitHub Apps with access to `debug-ak13/tend`: **lovable.dev, Supabase, Vercel**, added to every new repository automatically. Token and OAuth events in the log all come from Athens addresses |
+| Anthropic, "Alexandros Kaisis's Individual Org" | the owner's signed-in Chrome, platform.claude.com → API keys  | **0 API keys**, evaluation (free) plan, no billing set up. Nothing to revoke                                                                                                                                                                                                                                                                                                                        |
 
-So no unknown credential was found. One account is left: `debug-ak13`'s own token list,
-which needs that account signed in on github.com (Settings → Developer settings → Personal
-access tokens). Only `debug-ak13` credentials can write to the repository. `TEND_ADMIN_PASSWORD`
-and `TEND_SESSION_SECRET` were local only, and rotating them is optional.
+No unknown or live leaked credential was found: nothing that the lost `.env` could have held
+still works. Two items are for the owner to confirm or tidy, and nothing was revoked:
+
+- The three GitHub Apps (lovable.dev, Supabase, Vercel) are installed on all of `debug-ak13`'s
+  repositories, so they can reach `debug-ak13/tend` with whatever permissions they were given
+  (reading those needs the account password). Tend does not use them. Limiting each to the
+  repositories it needs would match Tend's "one repository" rule.
+- The SSH key "DESKTOP-BSE7A7J - Personal" is from another computer; the owner should confirm it
+  is theirs. The two expired tokens can be deleted for tidiness; they cannot be used.
 
 ## 3. Gates on `608fe30`, run once
 
@@ -122,27 +128,27 @@ None of this says how fast it runs or how good its answers are on a production s
 
 ## 7. Readiness classification
 
-| Area                             | Status         | Evidence                                                      | Remaining action                                  |
-| -------------------------------- | -------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                   | none                                              |
-| Automated tests, lint, types     | PASS           | §3                                                            | none                                              |
-| Production build                 | PASS           | §3                                                            | none                                              |
-| CI on `main`                     | PASS           | §3                                                            | none                                              |
-| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                          | none                                              |
-| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                              | none                                              |
-| Secrets in Git                   | PASS           | gitleaks, full history                                        | none                                              |
-| Lost `.env` credentials          | PASS (partial) | §2: 0 keys at Anthropic, 0 tokens on `akaisis-adv`            | owner checks the `debug-ak13` token list          |
-| GitHub security settings         | PASS           | §4                                                            | optional: Dependabot security updates             |
-| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                    | owner decides on a new tag                        |
-| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                      | a fine-grained one-repository token test          |
-| Anthropic provider               | BLOCKED        | excluded by instruction; no key                               | owner supplies a key, runs `npm run validate:llm` |
-| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                           | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
-| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed   | `ollama` profile on a real Linux server           |
-| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right | none                                              |
-| Human screen-reader test         | NOT TESTED     | §8b: what Narrator receives is right; nobody has listened     | a person listens (§8)                             |
-| Rollback procedure               | FAIL (docs)    | §5                                                            | write the steps (documentation only)              |
-| Monitoring and alerting          | N/A            | left to the host by design                                    | the operator adds an uptime monitor on `/health`  |
-| Production deployment            | NOT TESTED     | not deployed, by instruction                                  | a controlled pilot                                |
+| Area                             | Status         | Evidence                                                          | Remaining action                                       |
+| -------------------------------- | -------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| Implementation (40 requirements) | PASS           | MASTER-ROADMAP; tests in §3                                       | none                                                   |
+| Automated tests, lint, types     | PASS           | §3                                                                | none                                                   |
+| Production build                 | PASS           | §3                                                                | none                                                   |
+| CI on `main`                     | PASS           | §3                                                                | none                                                   |
+| Docker image build and start     | PASS           | Docker workflow at `43edc0a`; P2 run                              | none                                                   |
+| Dependency vulnerabilities       | PASS           | `npm audit` 0; Dependabot 0 open                                  | none                                                   |
+| Secrets in Git                   | PASS           | gitleaks, full history                                            | none                                                   |
+| Lost `.env` credentials          | PASS           | §2: no live token or key on either GitHub account or at Anthropic | owner reviews the three GitHub Apps' repository access |
+| GitHub security settings         | PASS           | §4                                                                | optional: Dependabot security updates                  |
+| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                        | owner decides on a new tag                             |
+| Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                          | a fine-grained one-repository token test               |
+| Anthropic provider               | BLOCKED        | excluded by instruction; no key                                   | owner supplies a key, runs `npm run validate:llm`      |
+| GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                               | run `scripts/eval-gpu.sh` on an NVIDIA machine         |
+| Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed       | `ollama` profile on a real Linux server                |
+| Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right     | none                                                   |
+| Human screen-reader test         | NOT TESTED     | §8b: what Narrator receives is right; nobody has listened         | a person listens (§8)                                  |
+| Rollback procedure               | FAIL (docs)    | §5                                                                | write the steps (documentation only)                   |
+| Monitoring and alerting          | N/A            | left to the host by design                                        | the operator adds an uptime monitor on `/health`       |
+| Production deployment            | NOT TESTED     | not deployed, by instruction                                      | a controlled pilot                                     |
 
 **Answers:**
 
@@ -156,8 +162,7 @@ None of this says how fast it runs or how good its answers are on a production s
    limits live in memory; a malicious proposed diff depends on the maintainer reading it.
 5. **Could the lost `.env` have affected credentials?** Its contents are still unknown, but no
    live credential it could have held was found: the Anthropic organization has no API keys and
-   `akaisis-adv` has no personal access tokens. `debug-ak13`'s token list is the one place not
-   checked (§2).
+   neither `akaisis-adv` nor `debug-ak13` has a personal access token that still works (§2).
 6. **Has a human screen-reader test passed?** No. What Narrator receives was checked by
    machine (§8b); nobody has listened.
 7. **Is it ready for a controlled pilot?** Yes, with conditions: local mode first, or a
@@ -166,7 +171,7 @@ None of this says how fast it runs or how good its answers are on a production s
 8. **Is it ready for unrestricted production use?** No. AI drafting quality is weak with the
    tested local models. There is no real-server, GPU or Anthropic run. There is no rollback
    procedure and no second maintainer account.
-9. **What remains before it can be called fully verified?** The `debug-ak13` token list, a
+9. **What remains before it can be called fully verified?** A
    person listening with Narrator, a fine-grained token run, a Linux-server run, and optionally the GPU and
    Anthropic runs. Writing the rollback steps and a new tag are owner decisions about
    documentation and release, not development work.
@@ -269,6 +274,6 @@ tree instead.
 ## 9. Recommendation
 
 No security or functional defect remains. The one accessibility defect found (§8a) is fixed in
-`5f9cf20`. Stop development. Move to a controlled pilot once the `debug-ak13` token list
-(§2) is checked and a person has listened with Narrator (§8). Two documentation and release items are the
+`5f9cf20`. Stop development. Move to a controlled pilot once a person has listened with
+Narrator (§8). The owner may also limit three GitHub Apps' repository access (§2). Two documentation and release items are the
 owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.
