@@ -1,4 +1,4 @@
-# Running Tend: health, backup, restore, upgrade
+# Running Tend: health, backup, restore, upgrade, rollback
 
 Tend keeps all of its state in one SQLite file, `tend.sqlite`, in the data folder
 (`TEND_DATA_DIR`, `/data` in Docker). Back that file up and you have everything: reports,
@@ -63,7 +63,8 @@ report page if nothing was created.
 ## Upgrade
 
 ```sh
-npm run backup                      # or the Docker form above
+git describe --tags --always        # note this: it is the version to go back to
+npm run backup                      # or the Docker form above; keep the file name
 git pull
 docker compose up --build -d        # migrations run automatically on start
 ```
@@ -82,6 +83,70 @@ logs). Give the volume to the `node` user once:
 ```sh
 docker compose run --rm --no-deps --user root worker chown -R node:node /data
 ```
+
+## Rollback
+
+Use this when a new version misbehaves and you want the one you ran before. You need the
+version you noted before upgrading and the backup you took then. On a server, add
+`-f docker-compose.yml -f deploy/docker-compose.prod.yml` after `docker compose` in every
+command below; that file first appeared in `v0.1.0-rc.2`, so a server set up with it cannot go
+back further than that. In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first, or it
+rewrites paths such as `/data/restore.sqlite` into Windows paths and the restore fails.
+
+**1. Keep the data, or restore the backup?** An older version applies only the migrations it
+knows and leaves the rest alone, so it can keep running on the newer database as long as the
+newer migrations only added tables or indexes. See what they did:
+
+```sh
+git diff <previous version> HEAD -- packages/core/src/db/migrations.ts
+```
+
+- Only `CREATE TABLE` and `CREATE INDEX`: keep the data (2a). Nothing written since the upgrade
+  is lost. This is the case between `v0.1.0-rc.1` and `v0.1.0-rc.2`: migration 3 adds the
+  sessions table and migration 4 adds indexes.
+- Anything else, or a damaged database: restore the backup (2b). Reports, decisions and audit
+  events written after the backup are lost.
+
+**2a. Keep the data.**
+
+```sh
+docker compose stop
+git checkout <previous version>
+docker compose up --build -d
+```
+
+Maintainers may have to sign in again.
+
+**2b. Restore the backup.**
+
+```sh
+docker compose stop
+git checkout <previous version>
+docker compose build
+docker compose cp ./<backup file> worker:/data/restore.sqlite
+docker compose run --rm --no-deps worker npm run restore -- /data/restore.sqlite
+```
+
+Before you start the worker, list the actions the backup holds as approved but not yet carried
+out. The worker will carry them out, and some of them may already have been carried out on
+GitHub after the backup was taken:
+
+```sh
+docker compose run --rm --no-deps worker node -e 'const db = require("better-sqlite3")("/data/tend.sqlite"); console.table(db.prepare("SELECT id, kind, report_id FROM proposed_actions WHERE status = ? AND execution_started_at IS NULL").all("approved"))'
+```
+
+For each one, look on GitHub for the issue or draft pull request it would create. If it is
+already there, mark the action failed so it is not done twice (this writes no audit event, so
+note it yourself):
+
+```sh
+docker compose run --rm --no-deps worker node -e 'require("better-sqlite3")("/data/tend.sqlite").prepare("UPDATE proposed_actions SET status = ?, error = ? WHERE id = ?").run("failed", "Already done before the rollback", process.argv[1])' <action id>
+```
+
+Then start Tend with `docker compose up -d`.
+
+**3. Check it.** `docker compose ps` shows the web container `healthy`; sign in and open a
+report. To upgrade again later, `git checkout main` first, then follow **Upgrade**.
 
 ## On a server
 

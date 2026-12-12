@@ -67,12 +67,14 @@ Set `TEND_TRUST_PROXY=true` only when such a proxy is the sole way in.
 ## Updating
 
 ```sh
+git describe --tags --always        # note this: it is the version to go back to
 git pull
 docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
 ```
 
 Database migrations run when the containers start. Take a backup first. Stopping the worker is
-safe: it finishes the step it is on (up to 25 seconds) and starts nothing new.
+safe: it finishes the step it is on (up to 25 seconds) and starts nothing new. To go back to the
+version you noted, see **Rollback** in [OPERATIONS.md](OPERATIONS.md#rollback).
 
 ## Not covered
 

@@ -120,16 +120,16 @@ code change since: `npm audit` 0 vulnerabilities; `gitleaks git --redact .` no l
 
 ## 5. Deployment readiness (read from the docs and config; nothing deployed)
 
-| Area                        | Finding                                                                                                                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production configuration    | `deploy/docker-compose.prod.yml` with Caddy for HTTPS; requires `TEND_DOMAIN`; sets `TEND_TRUST_PROXY`                                                                          |
-| Required variables          | listed in `docs/CONFIGURATION.md`                                                                                                                                               |
-| Database                    | SQLite in the data volume; migrations run on start, locked against a race                                                                                                       |
-| Authentication and sessions | one shared maintainer password; signed `HttpOnly` cookies, server-side sessions, rate-limited sign-in (`docs/SECURITY.md`, T6–T7)                                               |
-| Backup and restore          | `npm run backup` / `restore`, documented in `docs/OPERATIONS.md`, run through in Docker on 2026-12-10 (TEST_EVIDENCE, P2)                                                       |
-| Health and logging          | `GET /health` (200/503); both containers log to standard output. No metrics or alerting: left to the server (`DEPLOYMENT.md`, "Not covered")                                    |
-| Deployment instructions     | `docs/DEPLOYMENT.md`, `docs/TROUBLESHOOTING.md`                                                                                                                                 |
-| Rollback                    | **Gap:** no rollback steps are written. "Upgrade" says to back up first. Restoring that backup and checking out the previous tag would work, but the steps are not written down |
+| Area                        | Finding                                                                                                                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Production configuration    | `deploy/docker-compose.prod.yml` with Caddy for HTTPS; requires `TEND_DOMAIN`; sets `TEND_TRUST_PROXY`                                                                                                                                     |
+| Required variables          | listed in `docs/CONFIGURATION.md`                                                                                                                                                                                                          |
+| Database                    | SQLite in the data volume; migrations run on start, locked against a race                                                                                                                                                                  |
+| Authentication and sessions | one shared maintainer password; signed `HttpOnly` cookies, server-side sessions, rate-limited sign-in (`docs/SECURITY.md`, T6–T7)                                                                                                          |
+| Backup and restore          | `npm run backup` / `restore`, documented in `docs/OPERATIONS.md`, run through in Docker on 2026-12-10 (TEST_EVIDENCE, P2)                                                                                                                  |
+| Health and logging          | `GET /health` (200/503); both containers log to standard output. No metrics or alerting: left to the server (`DEPLOYMENT.md`, "Not covered")                                                                                               |
+| Deployment instructions     | `docs/DEPLOYMENT.md`, `docs/TROUBLESHOOTING.md`                                                                                                                                                                                            |
+| Rollback                    | **Gap:** no rollback steps are written. "Upgrade" says to back up first. Restoring that backup and checking out the previous tag would work, but the steps are not written down. (Written and tested on 2026-12-12: `OPERATIONS.md`, §10.) |
 
 ## 6. AI and Ollama (existing evidence, not re-run)
 
@@ -163,7 +163,7 @@ None of this says how fast it runs or how good its answers are on a production s
 | Linux host                       | BLOCKED        | WSL has only `docker-desktop`; CI on `ubuntu-latest` passed               | `ollama` profile on a real Linux server           |
 | Automated accessibility          | PASS           | §8b: Lighthouse 100 on 3 pages; UI Automation languages right             | none                                              |
 | Screen-reader test (Narrator)    | PASS (machine) | §8c: Narrator run by automation; 10 of 10 steps pass after the step-8 fix | a person judges how the speech sounds             |
-| Rollback procedure               | FAIL (docs)    | §5                                                                        | write the steps (documentation only)              |
+| Rollback procedure               | FAIL (docs)    | §5                                                                        | done 2026-12-12: `OPERATIONS.md` → Rollback (§10) |
 | Monitoring and alerting          | N/A            | left to the host by design                                                | the operator adds an uptime monitor on `/health`  |
 | Production deployment            | NOT TESTED     | not deployed, by instruction                                              | a controlled pilot                                |
 
@@ -186,12 +186,11 @@ None of this says how fast it runs or how good its answers are on a production s
 7. **Is it ready for a controlled pilot?** Yes, with conditions: local mode first, or a
    fine-grained token for one repository; one maintainer; a backup before each upgrade.
 8. **Is it ready for unrestricted production use?** No. AI drafting quality is weak with the
-   tested local models. There is no real-server, GPU or Anthropic run. There is no rollback
-   procedure and no second maintainer account.
+   tested local models. There is no real-server, GPU or Anthropic run. There is no second
+   maintainer account. (Rollback steps were written and tested on 2026-12-12, §10.)
 9. **What remains before it can be called fully verified?** A person judging how the
    speech sounds, a fine-grained token run, a Linux-server run, and optionally the GPU and
-   Anthropic runs. Writing the rollback steps is an owner decision about documentation, not
-   development work. (The new tag was made on 2026-12-12, §10.)
+   Anthropic runs. (The rollback steps and the new tag were done on 2026-12-12, §10.)
 
 ## 8. Narrator test
 
@@ -415,8 +414,9 @@ No security or functional defect remains. Of the two accessibility defects found
 in `5f9cf20`; §8c (nothing announced after Approve or Reject) was fixed at the owner's request
 and passes a Narrator re-run, and so does the fix for the focus lost after a decision.
 Development stays stopped otherwise. A
-controlled pilot can go ahead. One documentation item is the owner's choice: the rollback
-steps. The new tag that includes PRs #1–#3, `v0.1.0-rc.2`, was made on 2026-12-12 (§10).
+controlled pilot can go ahead. The two items left to the owner were done on 2026-12-12 at the
+owner's request (§10): rollback steps, written and tested, and a new tag that includes PRs
+#1–#3, `v0.1.0-rc.2`.
 
 ## 10. Closing state (2026-12-12, 14:30 +02:00)
 
@@ -435,4 +435,29 @@ steps. The new tag that includes PRs #1–#3, `v0.1.0-rc.2`, was made on 2026-12
   pre-release "Tend v0.1.0-rc.2". Before it: CI passed on `1599058` (run 48974474001, 11 steps),
   `npm audit` found 0 vulnerabilities and gitleaks found no leaks in the 55 commits of the
   history. `v0.1.0-rc.1` and its pre-release are unchanged.
-- **Still the owner's choice** (§9): the rollback steps.
+- **Rollback steps** (the owner asked for them): a new **Rollback** section in
+  `docs/OPERATIONS.md`, and `docs/DEPLOYMENT.md` and **Upgrade** now say to note the current
+  version first. Two ways back: keep the data when the newer migrations only add tables or
+  indexes, or restore the backup. For the restore, the steps list approved actions that had not
+  been carried out at backup time, so one already done on GitHub is not done twice.
+- **Rollback test** (2026-12-12, 15:02–15:12, Docker Desktop on this machine): a throwaway
+  clone outside the repository, Compose project `tend-rollback`, local GitHub mode, no model,
+  throwaway password. Each command was run as written in the new section; the two `node -e`
+  commands were copied from the file itself.
+  - Start on `v0.1.0-rc.1` with 4 seeded reports and one approved, not yet run action; back up;
+    upgrade to `v0.1.0-rc.2`. Migrations 3 and 4 ran, and the worker carried out the action.
+    4 more reports were added and the maintainer signed in.
+  - **Keep the data** back to `v0.1.0-rc.1`: web `healthy`, `/health` 200, no
+    Content-Security-Policy header (so the old code was serving), all 8 reports, integrity
+    `ok`. The old session cookie led to the sign-in page, without an error; signing in again
+    and opening a report worked. **PASS.**
+  - Upgraded again (`git checkout main`, `git pull`, up): web `healthy`, migrations still 1–4.
+  - **Restore the backup** back to `v0.1.0-rc.1`: 4 reports, migrations 1–2, the earlier
+    database kept as `tend.sqlite.before-restore-…`. The list showed the one approved action;
+    after marking it failed the list was empty, the worker left it alone, and the report page
+    shows it as failed with "Already done before the rollback". **PASS.**
+  - Found on the way: in Git Bash, `/data/restore.sqlite` was rewritten into a Windows path and
+    the restore failed without changing anything. The section now says to set
+    `MSYS_NO_PATHCONV=1` there.
+  - Afterwards, with the owner's approval, the `tend-rollback` containers, volume, network, two
+    images and the clone were deleted.
