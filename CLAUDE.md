@@ -2,6 +2,8 @@
 
 This file is read automatically by every Claude Code session in this repo. Do not delete it.
 
+**Current state (2026-12-12): development is stopped.** The latest release is `v0.1.0-rc.2`. Change code only when the owner asks for it. Read `docs/STATUS.md` and `docs/execution/FINAL_OPERATIONAL_VERIFICATION.md` first; what is still open needs outside resources (a person listening to a screen reader, a fine-grained GitHub token, a Linux server, a GPU, an Anthropic key). The Agent A/B/C roles below describe how the MVP was built and are kept as the original brief.
+
 You are helping me build the MVP of **Tend**, an open-source, self-hosted AI maintenance agent for small public-interest software projects (civic tech, nonprofit tools, small open-source libraries). It will be shown to Mozilla Foundation reviewers as part of a fellowship application, so it must be honest, simple, clean and actually work. Scope is small on purpose. A smaller thing that works beats a bigger thing that half works.
 
 **What the MVP does (the demo story):**

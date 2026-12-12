@@ -1,13 +1,17 @@
 # Status
 
-Last updated: 2026-12-11, after the completion work recorded in
-[completion/](completion/MASTER-ROADMAP.md). Before that: the release-candidate work in
+Last updated: 2026-12-12, after the final verification, the screen-reader fixes, the
+`v0.1.0-rc.2` release and the rollback steps (below, and
+[execution/FINAL_OPERATIONAL_VERIFICATION.md](execution/FINAL_OPERATIONAL_VERIFICATION.md)).
+Development is stopped otherwise. Before that: the completion work recorded in
+[completion/](completion/MASTER-ROADMAP.md) (2026-12-11), the release-candidate work in
 [execution/](execution/ROADMAP.md) (2026-12-10), work packages A, B and C, a code review of all
 three, and a first evaluation with a real local model (2026-12-09).
 
 Everything below marked "tested" was checked by automated tests (`npm test`) or by hand on
-the build machine, as stated. **No real GitHub repository has been used yet**: there is no
-GitHub token on the build machine, and the brief says not to call GitHub before one is added.
+the build machine, as stated. **A real GitHub repository has been written to once**, with the
+owner's broad `gh` login on a throwaway repository; a fine-grained token for one repository has
+not been tried (see "Not tested yet").
 Two real language models have been measured through Ollama on a CPU: `qwen2.5:3b-instruct`
 and `qwen2.5:7b-instruct` (see [EVALUATION.md](EVALUATION.md)).
 
@@ -149,13 +153,32 @@ Each item has tests; the evidence per requirement is in
     [completion/PERFORMANCE.md](completion/PERFORMANCE.md).
 - **Checks against real services:** `npm run validate:llm` and `npm run validate:github` check a
   real model and a real repository. `validate:llm` passed against `qwen2.5:7b-instruct`.
-  `validate:github` has run only against the local simulator.
+  `validate:github` ran against the local simulator, and later against api.github.com (see "Not
+  tested yet").
 - **Docker:** a Docker CI workflow (runs when image files change) and a production overlay with
   HTTPS through Caddy (`deploy/`). The overlay is prepared but not deployed.
 - **Accessibility:** Lighthouse gives 100 on the four main pages
   ([ACCESSIBILITY.md](ACCESSIBILITY.md)).
 - **Documentation:** new guides for configuration, deployment, security (threat model),
   testing, troubleshooting and contributing.
+
+### Final verification and release (2026-12-11 to 2026-12-12)
+
+Details and evidence: [execution/FINAL_OPERATIONAL_VERIFICATION.md](execution/FINAL_OPERATIONAL_VERIFICATION.md).
+
+- **Screen-reader fixes**, each with tests:
+  - text the model wrote in another language (summary, questions, reporter name) is marked with
+    that language, so a screen reader uses the right voice;
+  - the result of Approve or Reject is announced (a status region that is on the page before
+    the decision);
+  - after Approve or Reject, focus moves to the result instead of the top of the page.
+- **Narrator**, run by automation with its speech recorded: all 10 checklist steps pass. Nobody
+  has listened to it.
+- **Release:** tag `v0.1.0-rc.2` with a GitHub pre-release. It includes pull requests #1–#3,
+  which `v0.1.0-rc.1` did not.
+- **Rollback steps** in [OPERATIONS.md](OPERATIONS.md#rollback), run as written from
+  `v0.1.0-rc.2` back to `v0.1.0-rc.1` on a throwaway Docker stack, both keeping the data and
+  restoring a backup. They come after the tag, so they are on `main` only.
 
 ### Measured with a real local model
 
@@ -181,9 +204,9 @@ took from 9 seconds to about 18 minutes. Details and examples: [EVALUATION.md](E
   whole `--profile ollama` stack ran end to end on Windows with Docker Desktop (Linux containers):
   a Greek report was triaged by `qwen2.5:7b-instruct` in the `ollama` container and an approved
   issue was created in local mode ([FINAL-ACCEPTANCE](completion/FINALIZATION/FINAL-ACCEPTANCE.md#remaining-local-work-after-the-merge)).
-- Screen readers. Lighthouse found no problems, labels were checked in the accessibility tree,
-  and keyboard use of the report form was checked in a browser. The manual procedure is in
-  [ACCESSIBILITY.md](ACCESSIBILITY.md).
+- A person listening to a screen reader. Narrator was run by automation with its speech
+  recorded and all 10 checklist steps pass (see above); how the speech sounds has not been
+  judged by a person. The manual procedure is in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Known limits
 
