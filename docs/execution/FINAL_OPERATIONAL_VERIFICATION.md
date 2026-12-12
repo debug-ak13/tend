@@ -29,7 +29,7 @@ is no valid evidence. **N/A** means not relevant to this release.
 **Discrepancy, not a defect:** the tag and its pre-release point at `4d33fdd`, before the three
 merged pull requests. `main` is three squash commits ahead. Users who download the
 `v0.1.0-rc.1` archive do not get the work of PRs #1–#3. A new tag would fix this, if the owner
-wants one; nothing was tagged here.
+wants one; nothing was tagged here. (Resolved on 2026-12-12: `v0.1.0-rc.2`, §10.)
 
 ## 2. Credentials and the lost `.env`
 
@@ -156,7 +156,7 @@ None of this says how fast it runs or how good its answers are on a production s
 | Secrets in Git                   | PASS           | gitleaks, full history                                                    | none                                              |
 | Lost `.env` credentials          | PASS           | §2: no live token or key on either GitHub account or at Anthropic         | none; the three GitHub Apps no longer reach Tend  |
 | GitHub security settings         | PASS           | §4                                                                        | optional: Dependabot security updates             |
-| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                                | owner decides on a new tag                        |
+| Release tag matches `main`       | FAIL (minor)   | §1: tag is 3 merges behind                                                | done 2026-12-12: `v0.1.0-rc.2` (§10)              |
 | Real GitHub API                  | PASS (partial) | PHASE-05: 10/10 writes, broad `gh` token                                  | a fine-grained one-repository token test          |
 | Anthropic provider               | BLOCKED        | excluded by instruction; no key                                           | owner supplies a key, runs `npm run validate:llm` |
 | GPU evaluation                   | BLOCKED        | only an AMD Radeon; no `nvidia-smi`                                       | run `scripts/eval-gpu.sh` on an NVIDIA machine    |
@@ -190,8 +190,8 @@ None of this says how fast it runs or how good its answers are on a production s
    procedure and no second maintainer account.
 9. **What remains before it can be called fully verified?** A person judging how the
    speech sounds, a fine-grained token run, a Linux-server run, and optionally the GPU and
-   Anthropic runs. Writing the rollback steps and a new tag are owner decisions about
-   documentation and release, not development work.
+   Anthropic runs. Writing the rollback steps is an owner decision about documentation, not
+   development work. (The new tag was made on 2026-12-12, §10.)
 
 ## 8. Narrator test
 
@@ -415,8 +415,8 @@ No security or functional defect remains. Of the two accessibility defects found
 in `5f9cf20`; §8c (nothing announced after Approve or Reject) was fixed at the owner's request
 and passes a Narrator re-run, and so does the fix for the focus lost after a decision.
 Development stays stopped otherwise. A
-controlled pilot can go ahead. Two documentation and release items are the
-owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.
+controlled pilot can go ahead. One documentation item is the owner's choice: the rollback
+steps. The new tag that includes PRs #1–#3, `v0.1.0-rc.2`, was made on 2026-12-12 (§10).
 
 ## 10. Closing state (2026-12-12, 14:30 +02:00)
 
@@ -430,4 +430,9 @@ owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.
   `tend_ollama-models` volume and `.env` belong to the main setup and were not touched. The local
   branches `checkpoint/pre-finalization` (a safety copy at `093480b`), `feat/real-model` and
   `public` are kept; the last two are already in `main`.
-- **Still the owner's choice** (§9): the rollback steps and a new tag that includes PRs #1–#3.
+- **New tag** (the owner asked for it): annotated tag `v0.1.0-rc.2` on `1599058`, which
+  contains PRs #1–#3 and the three screen-reader fixes, pushed to GitHub, with a GitHub
+  pre-release "Tend v0.1.0-rc.2". Before it: CI passed on `1599058` (run 48974474001, 11 steps),
+  `npm audit` found 0 vulnerabilities and gitleaks found no leaks in the 55 commits of the
+  history. `v0.1.0-rc.1` and its pre-release are unchanged.
+- **Still the owner's choice** (§9): the rollback steps.
