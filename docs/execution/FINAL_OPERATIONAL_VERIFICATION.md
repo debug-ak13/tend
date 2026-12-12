@@ -6,7 +6,8 @@ Machine: Windows 11, Node 26.15.0 locally (CI uses Node 22), Docker Desktop.
 This started as a verification pass on `608fe30`. It found two accessibility defects and one
 focus problem. At the owner's request all three were fixed: §8a was committed with this report
 as `5f9cf20` and pushed to `main`, where CI passed on it; §8c (no announcement after Approve or
-Reject) and the focus lost after a decision were each committed later with this report. The
+Reject) and the focus lost after a decision were committed later as `b2ff75e` and `218ab13`,
+both pushed to `main`, where CI passed on each (§10). The
 only settings changed were the three GitHub Apps' repository access, with the owner's approval
 (§2). No branch or Tend configuration was changed.
 
@@ -194,13 +195,14 @@ None of this says how fast it runs or how good its answers are on a production s
 
 ## 8. Narrator test
 
-**The test stack is running** (started 2026-12-11 15:40 +02:00). It leaves `C:\self\tend` and `.env` untouched:
+**The test stack ran** from 2026-12-11 15:40 +02:00 and has since been removed (below). It left
+`C:\self\tend` and `.env` untouched:
 
 - Compose project `tend-narrator`, from this checkout at `608fe30`; web `healthy` on
   <http://localhost:3000>. It uses the `qwen2.5:7b-instruct` model already in the running
   `tend-ollama-1`.
-- The maintainer password is a throwaway, in `C:\self\tend-public\.env.narrator` (ignored by
-  Git). It is added through a Compose override outside the repository; `.env` is not changed.
+- The maintainer password was a throwaway, in `C:\self\tend-public\.env.narrator` (ignored by
+  Git). It was added through a Compose override outside the repository; `.env` was not changed.
   The override wins over `.env`; this was checked by comparing hashes only.
 - `npm run seed` inserted the 4 example reports. The worker triaged all 4 by 15:55 ("triaged 4
   report(s)"), on CPU.
@@ -210,11 +212,10 @@ None of this says how fast it runs or how good its answers are on a production s
   report, and the Greek editors (step 5) on the Greek follow-up.
 
 The checklist and its results are in [TEST_EVIDENCE.md](TEST_EVIDENCE.md#narrator-check).
-Remove the stack afterwards:
-
-```powershell
-docker compose -p tend-narrator down -v
-```
+On the evening of 2026-12-11, with the owner's approval, the stack was removed with
+`docker compose -p tend-narrator down -v` (its two containers, network and data volume), then
+its two images, and `.env.narrator` was deleted. That file reappeared a minute later, written by
+something other than this run; with the owner's approval it was deleted again on 2026-12-12.
 
 ### 8a. Automated check on the running stack (not a screen-reader test)
 
@@ -395,7 +396,7 @@ Results, step by step, are in [TEST_EVIDENCE.md](TEST_EVIDENCE.md#narrator-check
   `npm test` core 162/162 and web 47/47; `npm run build -w @tend/web` exit 0; gitleaks on the
   Git history found no leaks. With `tabIndex` removed, 5 of the region tests fail.
 
-**Test data changed by this run** (test stack only; nothing left the machine):
+**Test data changed by this run** (test stack only, since removed; nothing left the machine):
 
 - The Greek report's follow-up message gained a final "." (step 7).
 - That follow-up action is now **rejected**. This was a mistake in the run: after saving, focus
@@ -412,6 +413,21 @@ the reading order is comfortable. Narrator ran with default settings, in Edge on
 
 No security or functional defect remains. Of the two accessibility defects found, §8a is fixed
 in `5f9cf20`; §8c (nothing announced after Approve or Reject) was fixed at the owner's request
-and passes a Narrator re-run. Development stays stopped otherwise. A
+and passes a Narrator re-run, and so does the fix for the focus lost after a decision.
+Development stays stopped otherwise. A
 controlled pilot can go ahead. Two documentation and release items are the
 owner's choice: the rollback steps, and a new tag that includes PRs #1–#3.
+
+## 10. Closing state (2026-12-12, 14:30 +02:00)
+
+- **Code.** The last code change is `218ab13` (the focus fix). CI passed on it (run
+  48969017493, job "Check", all 11 steps ran) and on `b2ff75e` before it (run 48835870320, 11
+  steps). GitHub has one branch, `main`, and no open pull requests.
+- **Left running or on disk by these tests: nothing.** No test web server, Narrator or test
+  browser is running; the `tend-narrator` stack, its images and `.env.narrator` are deleted. The
+  focus run's throwaway data stayed in a temporary folder outside the repository.
+- **Kept on purpose.** `tend-ollama-1`, the `tend-web` and `tend-worker` images, the
+  `tend_ollama-models` volume and `.env` belong to the main setup and were not touched. The local
+  branches `checkpoint/pre-finalization` (a safety copy at `093480b`), `feat/real-model` and
+  `public` are kept; the last two are already in `main`.
+- **Still the owner's choice** (§9): the rollback steps and a new tag that includes PRs #1–#3.
