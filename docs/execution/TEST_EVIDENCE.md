@@ -98,7 +98,9 @@ Problems found: step 8, in the first run (17:47). After **Approve** or **Reject*
 the button the user was on disappeared and focus fell back to the page, so Narrator said nothing
 about the result. Fixed by keeping an empty status region next to the buttons; re-run with
 Narrator at 19:16–19:17 on two other actions, and both results were spoken (details in §8c).
-Focus still falls back to the page after a decision, so the next Tab starts from the top.
+Focus still fell back to the page after a decision, so the next Tab started from the top. That
+was fixed on 2026-12-12: focus now moves to the result itself, and the next Tab goes on to the
+next action (checked with Narrator at 00:28–00:33, details in §8c).
 
 Still needs a person: how understandable the Greek and English speech is to a listener, and
 whether the reading order is comfortable. A machine confirmed what was said and which voice said

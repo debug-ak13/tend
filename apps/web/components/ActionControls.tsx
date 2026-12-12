@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import type { ActionKind } from '@tend/core';
 import { decideAction, saveActionEdit } from '@/app/actions';
+import { returnFocusToAction } from '@/lib/focus';
 
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
 const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
@@ -118,6 +119,20 @@ export function ActionControls({
   const [editState, editAction, saving] = useActionState(saveActionEdit, null);
   const [decideState, decide, deciding] = useActionState(decideAction, null);
 
+  // These controls disappear once the decision is saved and the page updates. If that happens
+  // after a decision made here, put focus on the action's result rather than the page.
+  const decided = useRef(false);
+  useEffect(
+    () => () => {
+      if (decided.current) returnFocusToAction(document, actionId);
+    },
+    [actionId],
+  );
+  // A failed decision leaves the controls in place; a later removal is not this decision.
+  useEffect(() => {
+    if (decideState?.error) decided.current = false;
+  }, [decideState]);
+
   return (
     <>
       <details className="edit">
@@ -141,7 +156,12 @@ export function ActionControls({
         </form>
       </details>
 
-      <form action={decide}>
+      <form
+        action={decide}
+        onSubmit={() => {
+          decided.current = true;
+        }}
+      >
         <input type="hidden" name="actionId" value={actionId} />
         <div className="button-row">
           <button type="submit" name="decision" value="approve" disabled={deciding}>

@@ -224,8 +224,9 @@ export function ActionProposal({
       <Preview action={action} />
       {/* Approve and Reject remove the focused button, so the result reaches a screen reader only
           through this region. It is on the page, empty, before the decision: a region that
-          arrives together with its text is often not announced (WCAG 4.1.3). */}
-      <div id={`outcome-${action.id}`} role="status">
+          arrives together with its text is often not announced (WCAG 4.1.3). After a decision
+          focus also moves here (ActionControls); tabIndex -1 allows that without a Tab stop. */}
+      <div id={`outcome-${action.id}`} role="status" tabIndex={-1}>
         <Outcome action={action} canDecide={canDecide} />
       </div>
       {action.status === 'pending' && canDecide && (

@@ -163,8 +163,10 @@ describe('announcing a decision to screen readers', () => {
         canDecide: true,
       }),
     );
-  const REGION = '<div id="outcome-a1" role="status">';
+  const REGION = '<div id="outcome-a1" role="status" tabindex="-1">';
 
+  // tabindex="-1": focus moves to this region after a decision (see focus.test.ts) without
+  // making it a Tab stop.
   it('keeps an empty status region next to the buttons while the action waits', () => {
     const html = action('pending');
     expect(html).toContain(`${REGION}</div>`);

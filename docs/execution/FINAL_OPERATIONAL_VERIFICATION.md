@@ -3,11 +3,12 @@
 Date: 2026-12-11, 15:29–15:45 +02:00. Commit: `608fe30` (`main`, equal to `github/main`).
 Machine: Windows 11, Node 26.15.0 locally (CI uses Node 22), Docker Desktop.
 
-This started as a verification pass on `608fe30`. It found two accessibility defects. At the
-owner's request both were fixed: §8a was committed with this report as `5f9cf20` and pushed to
-`main`, where CI passed on it; §8c (no announcement after Approve or Reject) is committed with
-this report. The only settings changed were the three GitHub Apps' repository access, with the
-owner's approval (§2). No branch or Tend configuration was changed.
+This started as a verification pass on `608fe30`. It found two accessibility defects and one
+focus problem. At the owner's request all three were fixed: §8a was committed with this report
+as `5f9cf20` and pushed to `main`, where CI passed on it; §8c (no announcement after Approve or
+Reject) and the focus lost after a decision were each committed later with this report. The
+only settings changed were the three GitHub Apps' repository access, with the owner's approval
+(§2). No branch or Tend configuration was changed.
 
 Status words: **PASS** means verified with evidence named here. **FAIL** means a real defect or
 unmet requirement. **BLOCKED** means an outside resource is missing. **NOT TESTED** means there
@@ -353,13 +354,46 @@ Results, step by step, are in [TEST_EVIDENCE.md](TEST_EVIDENCE.md#narrator-check
     "issue number five created … approved December 11" in it. **PASS.**
   - Reject on "Open a draft pull request with a fix" (19:17): Narrator said "Rejected on 11 Dec,
     17:17. Nothing was done." **PASS.**
-- **Still as before.** Focus falls back to the page after a decision, so the next Tab starts
-  from the top of the page. Times on the page are in the server's time zone (UTC in the
-  container), so "17:16" was 19:16 in Athens.
+- **Still as before.** Focus fell back to the page after a decision, so the next Tab started
+  from the top of the page (fixed next, below). Times on the page are in the server's time zone
+  (UTC in the container), so "17:16" was 19:16 in Athens.
 - **Run notes.** After the PC had been locked, Narrator spoke nothing in Edge and was restarted
   (Ctrl+Win+Enter). One Enter press went to Edge's own menu instead of the page; it opened the
   menu and changed nothing. Focus was then moved into the page (F6) and checked before each
   Enter.
+
+**Focus after a decision (the owner asked for this fix; 2026-12-12, 00:28–00:33).**
+
+- **Change.** The outcome region gets `tabIndex={-1}`, so a script can focus it without adding a
+  Tab stop. `ActionControls` notes that a decision was submitted from it; when those controls
+  disappear after the page updates, `returnFocusToAction` (`apps/web/lib/focus.ts`) moves focus
+  to that action's result, but only if focus is on the page itself. The result sits where the
+  buttons were, so the page does not jump. A failed decision clears the note, so a later,
+  unrelated change cannot move focus there.
+- **Review.** A QA review of the first version (focus on the action's heading) found two real
+  problems: focusing the heading scrolls the page up, away from the result, and the note stayed
+  set after a failed decision. Both were changed as above. Its other points were checked by the
+  run below or are earlier behaviour.
+- **Tests.** `apps/web/test/focus.test.ts` (4 tests: focus moves from the page or from nothing;
+  it stays where the maintainer moved it; nothing happens when the region is gone) and the
+  region's `tabindex="-1"` in `report-page.test.ts`. Both failed before the change. The link
+  between submitting and moving focus has no unit test (there is no DOM test library), so it was
+  checked in the browser.
+- **Run with Narrator.** Not on the Docker stack, which had been removed: the built web app ran
+  locally (`next start`) on a throwaway data folder with one seeded report and two pending
+  actions, in local mode, with no worker. Same method as above.
+  - Approve on "Create a GitHub issue": focus moved to the result
+    (`div#outcome-…`), and Narrator said "group, Approved. The worker is carrying it out…",
+    once (3.3 s of speech in total). The next Tab reached the next action's "Edit before
+    approving". **PASS.**
+  - Reject on "Reply to the reporter": focus moved to the result, and Narrator said "Rejected on
+    12 Dec, 00:31. Nothing was done." The next Tab reached the next link on the page.
+    **PASS.**
+  - The focused result shows the 3 px focus ring (`:focus-visible` true, `solid 3px`), seen on a
+    screenshot of a second seeded report.
+- **Gates** (00:34, on the working tree): `npm run lint` and `npm run typecheck` exit 0;
+  `npm test` core 162/162 and web 47/47; `npm run build -w @tend/web` exit 0; gitleaks on the
+  Git history found no leaks. With `tabIndex` removed, 5 of the region tests fail.
 
 **Test data changed by this run** (test stack only; nothing left the machine):
 
